@@ -1,0 +1,10 @@
+{
+  "name": "pickmeup-v2",
+  "private": true,
+  "workspaces": ["rules", "app"],
+  "scripts": {
+    "test": "npm test -w @pickmeup/rules",
+    "dev": "npm run dev -w @pickmeup/app",
+    "build": "npm run build -w @pickmeup/app"
+  }
+}

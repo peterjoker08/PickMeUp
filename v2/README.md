@@ -6,16 +6,37 @@ turn-based grid combat). See the rewrite plan for the full picture.
 
 ## Packages
 
+- `app/`: the game client. Babylon.js + Vite, portrait and touch-first. Today it
+  has one battle screen: a 3D grid fight between four heroes and a goblin band,
+  played with the rules engine. Tap a blue tile to move, tap an action then a red
+  target to act, or turn on Auto.
+
 - `rules/`: the rules engine. Pure TypeScript, no rendering. Dice, heroes
   (rarity, talent, level caps, promotion), four SRD classes to level 5,
   20 SRD monsters, turn-based grid battles, auto mode, encounter rating.
 
 ```sh
-cd v2/rules
+cd v2
 npm install
-npm test          # vitest
-npm run typecheck
+npm test          # rules engine tests (vitest)
+npm run dev       # game client at http://localhost:5173
+npm run build     # production build in app/dist
 ```
+
+### Try it on your iPhone
+
+1. On your Mac, run `npm run dev` in `v2/`. Vite prints a `Network:` address such as `http://192.168.1.20:5173`.
+2. With the iPhone on the same Wi-Fi, open that address in Safari.
+3. Share → Add to Home Screen opens it full screen like an app.
+
+Add `?seed=123` to the address to replay the same battle.
+
+### Placeholder models
+
+Every unit is the same code-drawn faceless mannequin, told apart by colour, prop and
+head shape (helm: fighter, hood: rogue, pointed hat: wizard, halo: cleric; green with
+ears: goblins). Its joints follow a Mixamo humanoid, so a rigged model such as Mixamo's
+Y Bot can replace it later.
 
 The old game in `pick-me-up/` is untouched and still runs as before.
 
