@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#08070f" />
+    <title>PickMeUp · Opening</title>
+    <link rel="stylesheet" href="./src/opening/opening.css" />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="scene" touch-action="none"></canvas>
+      <div id="overlay"></div>
+      <div id="letterbox"></div>
+      <div id="caption"></div>
+      <div id="wipe" hidden></div>
+      <div id="loading" hidden><div class="spinner"></div>Loading</div>
+      <div id="ui"></div>
+      <div id="herocard" hidden>
+        <div class="hc-band"></div>
+        <div class="hc-banner">
+          <div class="hc-new">New hero</div>
+          <div class="hc-name"></div>
+          <div class="hc-tags"></div>
+        </div>
+        <div class="hc-tap">Tap to continue</div>
+      </div>
+      <button id="skip" hidden>Skip &#x23ED;</button>
+      <div id="stub" hidden>
+        <div class="stub-title"></div>
+        <div class="stub-len"></div>
+        <div class="stub-note"></div>
+        <div class="stub-tap">Tap to continue</div>
+      </div>
+      <button id="start">Tap to begin</button>
+      <div id="debug" hidden></div>
+    </div>
+    <script type="module" src="./src/opening/main.ts"></script>
+  </body>
+</html>
