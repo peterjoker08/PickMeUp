@@ -60,7 +60,7 @@ scene.onNewMeshAddedObservable.add((m) => {
 
 const ui = {
   order: $('order'), tags: $('tags'), log: $('log'), actions: $('actions'), prompt: $('prompt'), floaters: $('floaters'),
-  cancel: $<HTMLButtonElement>('btn-cancel'), auto: $<HTMLButtonElement>('btn-auto'), end: $<HTMLButtonElement>('btn-end'),
+  cancel: $<HTMLButtonElement>('btn-cancel'), auto: $<HTMLButtonElement>('btn-auto'), modeBtn: $<HTMLButtonElement>('btn-mode'), pause: $<HTMLButtonElement>('btn-pause'), end: $<HTMLButtonElement>('btn-end'),
   result: $('result'), resultText: $('result-text'),
 };
 

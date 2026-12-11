@@ -64,3 +64,8 @@ button:disabled { opacity: 0.4; }
 .tag.enemies .pill { color: #ffd2cc; }
 .tag.down { opacity: 0.4; }
 .tag.current .pill { border-color: var(--accent); }
+.ult { min-width: 82px; position: relative; }
+.ult .who { display: block; font-size: 10px; font-weight: 700; margin-bottom: 2px; }
+.ult.queued { border-color: var(--accent); background: #3a3220; box-shadow: 0 0 10px rgba(242, 193, 78, 0.5); }
+.ult.queued small { color: var(--accent); }
+[hidden] { display: none !important; }
