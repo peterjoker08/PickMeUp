@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "PickMeUp v2 rules engine: d20 rules (SRD 5.1, CC-BY-4.0), heroes, turn-based grid combat. No rendering.",
+  "description": "PickMeUp v2 rules engine: d20 rules (SRD 5.1, CC-BY-4.0), heroes, turn-based hex-grid combat. No rendering.",
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit"

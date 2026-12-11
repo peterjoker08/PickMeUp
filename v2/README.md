@@ -45,7 +45,7 @@ The old game in `pick-me-up/` is untouched and still runs as before.
 - **Dice:** seeded and scripted dice, so every battle can be replayed and tested exactly.
 - **Heroes:** star rarity (1-7) sets ability scores and the level cap (1-star: cap 4, 7-star: cap 20). Talent boosts the main ability; very low talent makes a hero panicky. XP, level-ups and promotion.
 - **Classes:** Fighter (Second Wind, Action Surge, Extra Attack), Rogue (Sneak Attack, Cunning Action), Wizard (Fire Bolt, Magic Missile, Scorching Ray, Fireball), Cleric (Sacred Flame, Guiding Bolt, Cure Wounds, Healing Word, Bless). HP, proficiency, ability score improvements and spell slots work to level 20.
-- **Combat:** initiative, action / bonus action / movement / reaction, attack rolls vs AC, criticals, advantage and disadvantage, saving throws, area spells, opportunity attacks, Dash / Dodge / Disengage, resistances, conditions (prone, poisoned, frightened, paralyzed, stunned, restrained, unconscious, blessed, dodging). Heroes at 0 HP go down and can be healed back up; monsters die.
+- **Combat:** a hex grid (each hex is 5 feet, six neighbours), initiative, action / bonus action / movement / reaction, attack rolls vs AC, criticals, advantage and disadvantage, saving throws, area spells, opportunity attacks, Dash / Dodge / Disengage, resistances, conditions (prone, poisoned, frightened, paralyzed, stunned, restrained, unconscious, blessed, dodging). Heroes at 0 HP go down and can be healed back up; monsters die.
 - **Auto mode:** an AI that plays a turn with the same commands as a player, used for auto-battle, idle farming and enemies.
 
 ## Not yet

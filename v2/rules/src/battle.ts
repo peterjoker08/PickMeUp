@@ -1,11 +1,12 @@
 import { abilityModifier, type Ability } from './abilities';
 import { autoFailsSave, isIncapacitated } from './conditions';
+import { hexDistance, hexNeighbors } from './hex';
 import { resolveMode, rollD20, rollDice, type D20Roll, type Dice, type DiceRoll } from './dice';
 import type {
   ActionDef, AttackAction, CombatantTemplate, Condition, ConditionType, DamageType, OnHitEffect, Position, Team,
 } from './types';
 
-/** One square on the grid is 5 feet. */
+/** One hex on the grid is 5 feet across. */
 export const TILE_FEET = 5;
 
 export interface TurnState {
@@ -63,7 +64,8 @@ export interface CheckResult {
 }
 
 const key = (p: Position) => `${p.x},${p.y}`;
-export const tileDistance = (a: Position, b: Position) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+/** Distance in hexes between two positions. */
+export const tileDistance = (a: Position, b: Position) => hexDistance(a, b);
 
 /**
  * A turn-based grid battle using d20 rules. The UI and the auto-battle AI both
@@ -185,19 +187,15 @@ export class Battle {
       const cur = frontier.shift()!;
       const occ = this.occupantAt(cur.pos);
       if (!occ || occ.id === id) out.set(key(cur.pos), cur);
-      for (let dx = -1; dx <= 1; dx++) {
-        for (let dy = -1; dy <= 1; dy++) {
-          if (!dx && !dy) continue;
-          const np = { x: cur.pos.x + dx, y: cur.pos.y + dy };
-          if (!this.inBounds(np) || this.blocked.has(key(np))) continue;
-          const o = this.occupantAt(np);
-          if (o && o.team !== c.team && o.id !== id) continue;
-          const cost = cur.cost + TILE_FEET;
-          if (cost > budget) continue;
-          if ((best.get(key(np)) ?? Infinity) <= cost) continue;
-          best.set(key(np), cost);
-          frontier.push({ pos: np, cost, path: [...cur.path, np] });
-        }
+      for (const np of hexNeighbors(cur.pos)) {
+        if (!this.inBounds(np) || this.blocked.has(key(np))) continue;
+        const o = this.occupantAt(np);
+        if (o && o.team !== c.team && o.id !== id) continue;
+        const cost = cur.cost + TILE_FEET;
+        if (cost > budget) continue;
+        if ((best.get(key(np)) ?? Infinity) <= cost) continue;
+        best.set(key(np), cost);
+        frontier.push({ pos: np, cost, path: [...cur.path, np] });
       }
     }
     return out;

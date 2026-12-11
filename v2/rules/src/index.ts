@@ -4,6 +4,7 @@ export * from './types';
 export * from './conditions';
 export * from './heroes';
 export * from './battle';
+export * from './hex';
 export * from './ai';
 export * from './encounters';
 export { CLASSES, FULL_CASTER_SLOTS, type ClassId, type ClassDef } from './data/classes';

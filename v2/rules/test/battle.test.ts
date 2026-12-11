@@ -167,10 +167,11 @@ describe('movement', () => {
       combatants: [{ template: dummy('A', 'heroes'), pos: { x: 0, y: 0 } }, { template: dummy('B', 'enemies'), pos: { x: 7, y: 7 } }],
     });
     b.start();
+    // (1,0) is blocked, so the path bends through row 1: three hexes.
     expect(b.move('A', { x: 2, y: 0 }).ok).toBe(true);
-    expect(b.get('A').turn.movement).toBe(20);
-    expect(b.move('A', { x: 7, y: 0 }).ok).toBe(false);
-    expect(b.move('A', { x: 6, y: 0 }).ok).toBe(true);
+    expect(b.get('A').turn.movement).toBe(15);
+    expect(b.move('A', { x: 6, y: 0 }).ok).toBe(false);
+    expect(b.move('A', { x: 5, y: 0 }).ok).toBe(true);
     expect(b.get('A').turn.movement).toBe(0);
   });
 
