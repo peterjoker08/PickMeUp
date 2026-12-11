@@ -10,9 +10,10 @@ import { buildScenery } from './scenery';
 /** Colours, props and head shapes that tell units apart while every model is the same mannequin. */
 /**
  * Units are drawn larger than life against the 5-foot hexes, diorama style, so they
- * read clearly on a phone (about 1.2 hex widths tall on screen).
+ * read clearly on a phone (about 10-11% of a phone screen's height, with 8 hexes across the width).
  */
-const UNIT_SCALE = 1.6;
+const UNIT_SCALE = 2.7;
+const UNIT_SLIM = 0.62;
 
 export function styleFor(c: Combatant): MannequinStyle {
   const byAction = (id: string) => c.actions.some((a) => a.id === id);
@@ -24,7 +25,7 @@ export function styleFor(c: Combatant): MannequinStyle {
   }
   const name = c.name.toLowerCase();
   if (name.startsWith('hobgoblin')) return { color: new Color3(0.8, 0.4, 0.25), scale: 1, prop: 'sword', hat: 'ears' };
-  if (name.startsWith('goblin')) return { color: new Color3(0.4, 0.62, 0.3), scale: 0.72, prop: 'shortsword', hat: 'ears' };
+  if (name.startsWith('goblin')) return { color: new Color3(0.4, 0.62, 0.3), scale: 0.85, prop: 'shortsword', hat: 'ears' };
   if (name.startsWith('orc')) return { color: new Color3(0.35, 0.5, 0.35), scale: 1.05, prop: 'axe', hat: 'horns' };
   return { color: new Color3(0.6, 0.55, 0.5), scale: 1, prop: 'claws', hat: 'none' };
 }
@@ -69,6 +70,9 @@ export class BattleView {
     for (const c of battle.combatants) {
       const style = styleFor(c);
       const m = new Mannequin(scene, c.id, { ...style, scale: style.scale * UNIT_SCALE });
+      // Slimmer than tall, so neighbours on adjacent hexes overlap less.
+      m.root.scaling.x *= UNIT_SLIM;
+      m.root.scaling.z *= UNIT_SLIM;
       m.setTile(this.board.world(c.pos));
       // Face the middle of the other side, so the two lines look at each other.
       const foes = battle.combatants.filter((o) => o.team !== c.team);

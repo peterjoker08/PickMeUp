@@ -37,8 +37,8 @@ camera.fov = 0.49; // about 28 degrees
 camera.minZ = 1;
 camera.maxZ = 200;
 
-/** Share of the screen width the grid should fill (binds on portrait screens). */
-const FILL_WIDTH = 0.95;
+/** Share of the screen width the grid should fill, edge to edge (binds on portrait screens). */
+const FILL_WIDTH = 1.0;
 /** Share of the space between the HUDs the grid should fill (binds on wide screens). */
 const FILL_HEIGHT = 0.7;
 /** Where the grid's centre sits, as a share of the way down the space between the HUDs. */
