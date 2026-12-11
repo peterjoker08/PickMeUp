@@ -1,7 +1,6 @@
 import { ArcRotateCamera, Camera, Color3, Color4, DirectionalLight, Engine, HemisphericLight, Scene, ShadowGenerator, Vector3, Matrix } from '@babylonjs/core';
 import { Battle, createHero, heroToCombatant, monsterToCombatant, SeededDice } from '@pickmeup/rules';
 import { BattleView } from './battleView';
-import { CAMERA_TARGET, DEPLOY, ENEMY_START, H, VOIDS, W, WALLS } from './arena';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>('scene');
@@ -15,16 +14,17 @@ scene.fogMode = Scene.FOGMODE_LINEAR;
 scene.fogColor = new Color3(0.36, 0.25, 0.17);
 scene.fogStart = 22;
 scene.fogEnd = 34;
+const W = 8;
+const H = 9;
 
-// Fairly low three-quarter view looking straight up the board, so hex rows run level across
-// the screen while the diamond-shaped field runs corner to corner: party bottom-left,
-// enemies top-right (matched to Tanshu's reference lines).
+// High three-quarter view looking straight up the board, so hex rows run level across the
+// screen. The party starts bottom-left and the enemies top-right, facing each other on the diagonal.
 const CAM_ALPHA = -Math.PI / 2;
-const camera = new ArcRotateCamera('cam', CAM_ALPHA, 0.95, 13, new Vector3(CAMERA_TARGET.x, 0, CAMERA_TARGET.z), scene);
-camera.lowerRadiusLimit = 8;
-camera.upperRadiusLimit = 20;
-camera.lowerBetaLimit = 0.7;
-camera.upperBetaLimit = 1.15;
+const camera = new ArcRotateCamera('cam', CAM_ALPHA, 0.62, 17, new Vector3(0, 0, -0.4), scene);
+camera.lowerRadiusLimit = 9;
+camera.upperRadiusLimit = 24;
+camera.lowerBetaLimit = 0.45;
+camera.upperBetaLimit = 0.9;
 camera.lowerAlphaLimit = CAM_ALPHA - 0.3;
 camera.upperAlphaLimit = CAM_ALPHA + 0.3;
 camera.panningSensibility = 0;
@@ -33,15 +33,15 @@ camera.wheelPrecision = 40;
 camera.attachControl(canvas, true);
 // Fix the horizontal field of view so the whole board width fits on a narrow phone.
 camera.fovMode = Camera.FOVMODE_HORIZONTAL_FIXED;
-camera.fov = 0.8;
+camera.fov = 0.55;
 
 function fitCamera(): void {
   // Portrait screens need the camera further back to fit the board's width.
   const aspect = engine.getRenderWidth() / Math.max(1, engine.getRenderHeight());
   // Wide screens switch back to a vertical field of view so the board's length fits.
   camera.fovMode = aspect < 1 ? Camera.FOVMODE_HORIZONTAL_FIXED : Camera.FOVMODE_VERTICAL_FIXED;
-  camera.fov = aspect < 1 ? 0.8 : 0.7;
-  camera.radius = 13;
+  camera.fov = aspect < 1 ? 0.55 : 0.6;
+  camera.radius = aspect < 1 ? 17.5 : 16;
 }
 
 const hemi = new HemisphericLight('sky', new Vector3(0.2, 1, -0.3), scene);
@@ -55,7 +55,7 @@ shadows.useBlurExponentialShadowMap = true;
 scene.onNewMeshAddedObservable.add((m) => {
   const n = m.name;
   if (n === 'ground' || n.startsWith('patch') || n === 'cliff') m.receiveShadows = true;
-  else if (!n.startsWith('tile') && !n.startsWith('fieldEdge') && !n.startsWith('slot') && !n.startsWith('turnRing') && !n.startsWith('grass') && !n.endsWith('Src')) shadows.addShadowCaster(m);
+  else if (!n.startsWith('tile') && !n.startsWith('turnRing') && !n.startsWith('grass') && !n.endsWith('Src')) shadows.addShadowCaster(m);
 });
 
 const ui = {
@@ -71,19 +71,18 @@ function newBattle(seed: number): Battle {
     createHero({ id: 'mira', name: 'Mira', classId: 'wizard', rarity: 3, talent: 7, level: 3 }),
     createHero({ id: 'oren', name: 'Oren', classId: 'cleric', rarity: 3, talent: 5, level: 3 }),
   ];
-  // Front-liners take the front deployment slots (1 = nearest the enemy).
-  const heroPos = [DEPLOY[1]!, DEPLOY[0]!, DEPLOY[3]!, DEPLOY[2]!];
+  const heroPos = [{ x: 1, y: 6 }, { x: 2, y: 7 }, { x: 0, y: 7 }, { x: 1, y: 8 }];
   const enemies = [
     monsterToCombatant('goblin', 'g1', 'enemies', 'A'),
     monsterToCombatant('goblin', 'g2', 'enemies', 'B'),
     monsterToCombatant('goblin', 'g3', 'enemies', 'C'),
     monsterToCombatant('hobgoblin', 'hob', 'enemies'),
   ];
-  const enemyPos = ENEMY_START;
+  const enemyPos = [{ x: 5, y: 2 }, { x: 6, y: 1 }, { x: 7, y: 2 }, { x: 6, y: 0 }];
   return new Battle({
     width: W,
     height: H,
-    blocked: [...VOIDS, ...WALLS],
+    blocked: [{ x: 1, y: 4 }, { x: 5, y: 4 }],
     combatants: [
       ...heroes.map((h, i) => ({ template: heroToCombatant(h), pos: heroPos[i]! })),
       ...enemies.map((e, i) => ({ template: e, pos: enemyPos[i]! })),
@@ -117,7 +116,6 @@ window.addEventListener('resize', () => {
 // Expose for debugging and automated checks.
 (window as unknown as { __pmu: unknown }).__pmu = {
   scene,
-  camera,
   get view() { return view; },
   /** World point to CSS pixels, for automated tap tests. */
   project(p: Vector3) {
