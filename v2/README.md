@@ -1,8 +1,8 @@
 # PickMeUp v2
 
-A rewrite of PickMeUp as a mobile (iPhone-first, web) 3D RPG. AFK Journey is the
-reference for play-style; the rules are D&D-style (d20, six abilities,
-turn-based grid combat). See the rewrite plan for the full picture.
+A rewrite of PickMeUp as a mobile (iPhone-first, web) 3D idle RPG. The rules
+are D&D-style (d20, six abilities, turn-based grid combat), and the look follows
+Tanshu's own designs. See the rewrite plan for the full picture.
 
 ## Packages
 

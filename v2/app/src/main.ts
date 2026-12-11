@@ -22,7 +22,7 @@ const H = 9;
 // enemies at the top), pitched about 45 degrees down with a narrow, near-orthographic lens.
 // fitCamera() sets the distance and aim from the board size and the HUD heights.
 const CAM_ALPHA = -Math.PI / 2;
-const CAM_BETA = 0.785; // 45 degrees below horizontal (measured from the reference overlay)
+const CAM_BETA = 0.785; // 45 degrees below horizontal
 const camera = new ArcRotateCamera('cam', CAM_ALPHA, CAM_BETA, 20, Vector3.Zero(), scene);
 camera.lowerBetaLimit = 0.7;
 camera.upperBetaLimit = 0.9;
@@ -37,7 +37,7 @@ camera.fov = 0.4; // about 23 degrees
 camera.minZ = 1;
 camera.maxZ = 200;
 
-/** Share of the screen width the grid spans. Above 1 the outer half-hexes run off the sides, so each hex is about 14% of a phone's width (Tanshu's choice, matching the reference). */
+/** Share of the screen width the grid spans. Above 1 the outer half-hexes run off the sides, so each hex is about 14% of a phone's width (Tanshu's choice). */
 const FILL_WIDTH = 1.19;
 /** Share of the space between the HUDs the grid should fill (binds on wide screens). */
 const FILL_HEIGHT = 0.7;
