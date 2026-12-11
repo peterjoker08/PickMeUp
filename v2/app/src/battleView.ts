@@ -26,6 +26,7 @@ const PORTRAIT_COLOR = (c: Combatant) => styleFor(c).color.toHexString();
 
 interface UI {
   order: HTMLElement;
+  tags: HTMLElement;
   log: HTMLElement;
   actions: HTMLElement;
   prompt: HTMLElement;
@@ -48,6 +49,7 @@ export class BattleView {
   private mode: Mode = { kind: 'move' };
   private lines: string[] = [];
   private floaters: { el: HTMLElement; pos: Vector3; born: number }[] = [];
+  private tags = new Map<string, HTMLElement>();
   private disposed = false;
   private cleanups: (() => void)[] = [];
 
@@ -59,8 +61,16 @@ export class BattleView {
     for (const c of battle.combatants) {
       const m = new Mannequin(scene, c.id, styleFor(c));
       m.setTile(this.board.world(c.pos));
-      m.face(this.board.world({ x: c.pos.x, y: c.team === 'heroes' ? 0 : battle.height - 1 }));
+      // Face the middle of the other side, so the two lines look at each other.
+      const foes = battle.combatants.filter((o) => o.team !== c.team);
+      const mid = foes.reduce((acc, o) => acc.addInPlace(this.board.world(o.pos)), Vector3.Zero()).scaleInPlace(1 / Math.max(1, foes.length));
+      m.face(mid);
       this.avatars.set(c.id, m);
+      const tag = document.createElement('div');
+      tag.className = `tag ${c.team}`;
+      tag.innerHTML = `<div class="pill"><span class="glyph" style="background:${PORTRAIT_COLOR(c)}">${glyphFor(c)}</span>Lv ${c.level}</div><div class="hp"><i></i></div>`;
+      ui.tags.appendChild(tag);
+      this.tags.set(c.id, tag);
     }
     const obs = scene.onPointerObservable.add((pi) => {
       if (pi.type !== PointerEventTypes.POINTERTAP) return;
@@ -95,6 +105,7 @@ export class BattleView {
     this.disposed = true;
     this.cleanups.forEach((f) => f());
     for (const f of this.floaters) f.el.remove();
+    for (const t of this.tags.values()) t.remove();
     this.ui.result.hidden = true;
   }
 
@@ -289,12 +300,27 @@ export class BattleView {
     const vp = this.camera.viewport.toGlobal(w, h);
     const cssScale = (this.ui.floaters.clientWidth || w) / w;
     const now = performance.now();
+    const project = (v: Vector3) => Vector3.Project(v, Matrix.Identity(), this.scene.getTransformMatrix(), vp);
+    for (const [id, tag] of this.tags) {
+      const c = this.battle.get(id);
+      const av = this.avatars.get(id)!;
+      if (c.dead) {
+        tag.style.display = 'none';
+        continue;
+      }
+      const p = project(av.root.position.add(new Vector3(0, 1.3 * av.root.scaling.y, 0)));
+      tag.style.left = `${p.x * cssScale}px`;
+      tag.style.top = `${p.y * cssScale}px`;
+      tag.classList.toggle('down', c.hp === 0);
+      tag.classList.toggle('current', this.battle.current?.id === id && !this.battle.ended);
+      (tag.querySelector('.hp i') as HTMLElement).style.width = `${Math.round((c.hp / c.maxHp) * 100)}%`;
+    }
     this.floaters = this.floaters.filter((f) => {
       if (now - f.born > 1150) {
         f.el.remove();
         return false;
       }
-      const p = Vector3.Project(f.pos, Matrix.Identity(), this.scene.getTransformMatrix(), vp);
+      const p = project(f.pos);
       f.el.style.left = `${p.x * cssScale}px`;
       f.el.style.top = `${p.y * cssScale}px`;
       return true;
@@ -375,6 +401,16 @@ function describe(c: Combatant, a: ActionDef): string {
   const slot = a.slotLevel ? ` · L${a.slotLevel} (${c.slots.slice(a.slotLevel).reduce((s, n) => s + n, 0)})` : '';
   const uses = a.usesPerRest ? ` · ${c.uses[a.id] ?? 0} left` : '';
   return [what, cost].filter(Boolean).join(' · ') + slot + uses;
+}
+
+/** A small class glyph for the floating tag. */
+function glyphFor(c: Combatant): string {
+  const has = (id: string) => c.actions.some((a) => a.id === id);
+  if (c.kind === 'monster') return '◆';
+  if (has('secondWind')) return '⚔';
+  if (has('shortbow')) return '➶';
+  if (has('fireBolt')) return '✦';
+  return '✚';
 }
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
