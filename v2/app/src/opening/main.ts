@@ -1,6 +1,7 @@
 import { BEATS, SHEET_START, type Beat } from './beats';
 import { Stage } from './stage';
 import { Talk } from './talk';
+import { Creator } from './creator';
 
 /**
  * Plays the opening beat by beat. ?debug shows the clock against the pacing sheet,
@@ -18,6 +19,7 @@ debug.hidden = !params.has('debug');
 let skipRequested = false;
 skipBtn.onclick = () => { skipRequested = true; };
 const talk = new Talk($('ui'), () => { skipRequested = true; });
+const creator = new Creator(stage, $('ui'));
 
 const clock = { beatStart: 0, runStart: 0, index: 0 };
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -106,6 +108,29 @@ async function play(beat: Beat): Promise<void> {
       fadeOverlay('#000', 0);
       await talk.play(beat.lines);
       return;
+    case 'creator':
+      fadeOverlay('#000', 0);
+      await creator.run();
+      return;
+    case 'establish': {
+      // A short loading card, then a diamond wipe opens on a high shot that settles lower.
+      stage.pipeline.depthOfFieldEnabled = false;
+      const loading = $('loading');
+      loading.hidden = false;
+      fadeOverlay('#08070f', 1);
+      await during(beat.loading, () => {}, false);
+      loading.hidden = true;
+      fadeOverlay('#000', 0);
+      const wipe = $('wipe');
+      wipe.hidden = false;
+      await during(beat.target - beat.loading, (t) => {
+        stage.follow(beat.keys, t);
+        const k = Math.min(1, t / 1.6);
+        wipe.style.setProperty('--open', `${(k * k * 160).toFixed(1)}%`);
+      }, false);
+      wipe.hidden = true;
+      return;
+    }
     case 'stub':
       await stub(beat);
       return;

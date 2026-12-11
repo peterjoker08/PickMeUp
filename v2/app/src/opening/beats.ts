@@ -33,6 +33,8 @@ export type Beat =
   | { kind: 'fade'; id: string; title: string; target: number; color: string }
   | { kind: 'wake'; id: string; title: string; target: number; speaker: string; lines: string[] }
   | { kind: 'talk'; id: string; title: string; target: number; lines: TalkLine[] }
+  | { kind: 'creator'; id: string; title: string; target: number }
+  | { kind: 'establish'; id: string; title: string; target: number; loading: number; keys: CameraKey[] }
   | { kind: 'stub'; id: string; title: string; target: number; note: string };
 
 const D = Math.PI / 180;
@@ -82,8 +84,14 @@ export const BEATS: Beat[] = [
       { speaker: 'Guide', text: 'Nobody out there has seen you before. Take a moment and decide how you want to look.' },
     ],
   },
-  { kind: 'stub', id: 'b5', title: 'Character creator and name', target: 65, note: 'Body type, skin, outfit, hair, face, eyes, then a name with a suggested default.' },
-  { kind: 'stub', id: 'b6', title: 'Loading and wipe into the world', target: 10, note: 'High establishing shot of the town that settles into the play camera.' },
+  { kind: 'creator', id: 'b5', title: 'Character creator and name', target: 65 },
+  {
+    kind: 'establish', id: 'b6', title: 'Loading and wipe into the world', target: 10, loading: 3,
+    keys: [
+      { at: 0, set: 'tower', alpha: -120 * D, beta: 30 * D, radius: 70, target: [0, 4, 0], cut: true },
+      { at: 7, set: 'tower', alpha: -100 * D, beta: 58 * D, radius: 42, target: [0, 6, 0] },
+    ],
+  },
   { kind: 'stub', id: 'b7', title: 'Walk tutorial', target: 35, note: 'Joystick, quest tracker "Find the Companion (0/1)", townsfolk shouting, gold pickups.' },
   { kind: 'stub', id: 'b8', title: 'Meet the Companion', target: 10, note: 'Short talk at the broken gate.' },
   { kind: 'stub', id: 'b9', title: 'New hero card', target: 6, note: 'Full-screen splash for the Companion with role tags.' },
