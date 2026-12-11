@@ -12,8 +12,8 @@ import { buildScenery } from './scenery';
  * Units are drawn larger than life against the 5-foot hexes, diorama style, so they
  * read clearly on a phone (about 10-11% of a phone screen's height, with 8 hexes across the width).
  */
-const UNIT_SCALE = 1.9;
-const UNIT_SLIM = 0.88;
+const UNIT_SCALE = 1.65;
+const UNIT_SLIM = 0.9;
 
 export function styleFor(c: Combatant): MannequinStyle {
   const byAction = (id: string) => c.actions.some((a) => a.id === id);

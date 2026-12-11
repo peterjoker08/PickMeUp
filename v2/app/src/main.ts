@@ -19,13 +19,13 @@ const W = 8;
 const H = 9;
 
 // Diorama camera: looking straight up the board (hex rows level, party at the bottom,
-// enemies at the top), pitched about 40 degrees down with a narrow, near-orthographic lens.
+// enemies at the top), pitched about 45 degrees down with a narrow, near-orthographic lens.
 // fitCamera() sets the distance and aim from the board size and the HUD heights.
 const CAM_ALPHA = -Math.PI / 2;
-const CAM_BETA = 0.87; // 40 degrees below horizontal
+const CAM_BETA = 0.785; // 45 degrees below horizontal (measured from the reference overlay)
 const camera = new ArcRotateCamera('cam', CAM_ALPHA, CAM_BETA, 20, Vector3.Zero(), scene);
-camera.lowerBetaLimit = 0.8;
-camera.upperBetaLimit = 0.95;
+camera.lowerBetaLimit = 0.7;
+camera.upperBetaLimit = 0.9;
 camera.lowerAlphaLimit = CAM_ALPHA;
 camera.upperAlphaLimit = CAM_ALPHA;
 camera.panningSensibility = 0;
@@ -33,7 +33,7 @@ camera.pinchPrecision = 60;
 camera.wheelPrecision = 40;
 camera.attachControl(canvas, true);
 camera.fovMode = Camera.FOVMODE_VERTICAL_FIXED;
-camera.fov = 0.49; // about 28 degrees
+camera.fov = 0.4; // about 23 degrees
 camera.minZ = 1;
 camera.maxZ = 200;
 
@@ -42,9 +42,9 @@ const FILL_WIDTH = 1.0;
 /** Share of the space between the HUDs the grid should fill (binds on wide screens). */
 const FILL_HEIGHT = 0.7;
 /** World height of the tallest units' heads, so the far row's heads stay in frame. */
-const UNIT_TOP = 2.8;
+const UNIT_TOP = 2.4;
 /** Where the grid's centre sits, as a share of the way down the space between the HUDs. */
-const CENTER_AT = 0.58;
+const CENTER_AT = 0.5;
 
 /**
  * Measure, don't guess: project the grid's corners at the current distance, then scale the
