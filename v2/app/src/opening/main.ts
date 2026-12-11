@@ -104,7 +104,7 @@ async function play(beat: Beat): Promise<void> {
       return;
     }
     case 'talk':
-      stage.talkShot();
+      stage.talkShot(beat.place);
       fadeOverlay('#000', 0);
       await talk.play(beat.lines);
       return;
@@ -131,6 +131,37 @@ async function play(beat: Beat): Promise<void> {
       wipe.hidden = true;
       return;
     }
+    case 'card': {
+      const card = $('herocard');
+      card.querySelector('.hc-name')!.textContent = beat.name;
+      card.querySelector('.hc-tags')!.innerHTML = beat.tags.map((t) => `<span>${t}</span>`).join('');
+      card.classList.remove('in');
+      card.hidden = false;
+      void card.offsetWidth;
+      card.classList.add('in');
+      fadeOverlay('#fff3d6', 0.9);
+      let tapped = false;
+      card.onclick = () => { tapped = true; };
+      skipRequested = false;
+      // Plays at least its sheet length; after that, waits for a tap.
+      await new Promise<void>((resolve) => {
+        const start = performance.now();
+        const step = () => {
+          const t = (performance.now() - start) / 1000;
+          stage.cardShot(t);
+          fadeOverlay('#fff3d6', Math.max(0, 0.9 - t * 2));
+          card.classList.toggle('ready', t > 1.5);
+          if (tapped && t > 1.5) return resolve();
+          tapped = false;
+          requestAnimationFrame(step);
+        };
+        step();
+      });
+      card.hidden = true;
+      return;
+    }
+    case 'banked':
+      return;
     case 'stub':
       await stub(beat);
       return;

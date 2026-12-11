@@ -7,6 +7,8 @@ import type { CameraKey } from './beats';
 
 /** The room set sits far from the Tower so the two never share a frame. */
 export const ROOM_ORIGIN = new Vector3(400, 0, 0);
+/** The broken gate, outdoors at night. Camera keys reach it as the room set plus GATE_OFFSET. */
+export const GATE_OFFSET = new Vector3(0, 0, -40);
 
 const mat = (scene: Scene, name: string, color: Color3, emissive?: Color3) => {
   const m = new StandardMaterial(name, scene);
@@ -37,6 +39,7 @@ export class Stage {
   readonly camera: ArcRotateCamera;
   readonly pipeline: DefaultRenderingPipeline;
   readonly guide: Mannequin;
+  readonly companion: Mannequin;
   private crystal!: Mesh;
   private shards!: ParticleSystem;
   private fall!: ParticleSystem;
@@ -56,6 +59,7 @@ export class Stage {
     glow.intensity = 0.55;
     this.buildTower();
     this.guide = this.buildRoom();
+    this.companion = this.buildGate();
     this.pipeline = new DefaultRenderingPipeline('pp', true, scene, [this.camera]);
     this.pipeline.depthOfField.focalLength = 50;
     this.pipeline.depthOfField.fStop = 1.4;
@@ -228,13 +232,75 @@ export class Stage {
     return guide;
   }
 
+  private buildGate(): Mannequin {
+    const s = this.scene;
+    const o = ROOM_ORIGIN.add(GATE_OFFSET);
+    const fire = new PointLight('gateFire', o.add(new Vector3(1.5, 1.2, 4)), s);
+    fire.diffuse = new Color3(1, 0.45, 0.15);
+    fire.intensity = 1.4;
+    fire.range = 14;
+    s.onBeforeRenderObservable.add(() => { fire.intensity = 1.25 + 0.25 * Math.sin(performance.now() / 90) * Math.sin(performance.now() / 230); });
+    const moon = new PointLight('gateMoon', o.add(new Vector3(-3, 5, -4)), s);
+    moon.diffuse = new Color3(0.55, 0.62, 1);
+    moon.intensity = 0.7;
+    moon.range = 16;
+    const key = new PointLight('gateKey', o.add(new Vector3(-1.2, 2.6, -2.4)), s);
+    key.diffuse = new Color3(1, 0.85, 0.7);
+    key.intensity = 1.0;
+    key.range = 8;
+    const ground = MeshBuilder.CreateGround('gateGround', { width: 24, height: 24 }, s);
+    ground.position = o.clone();
+    ground.material = mat(s, 'gateGroundMat', new Color3(0.2, 0.17, 0.15));
+    const stone = mat(s, 'gateStone', new Color3(0.36, 0.33, 0.4));
+    for (const x of [-2.2, 2.2]) {
+      const pillar = MeshBuilder.CreateBox(`gatePillar${x}`, { width: 0.9, height: 4.5, depth: 0.9 }, s);
+      pillar.position = o.add(new Vector3(x, 2.25, 6));
+      pillar.material = stone;
+    }
+    // The broken arch: a lintel snapped in two, one half fallen.
+    const lintel = MeshBuilder.CreateBox('gateLintel', { width: 2.4, height: 0.6, depth: 0.9 }, s);
+    lintel.position = o.add(new Vector3(-1.3, 4.6, 6));
+    lintel.rotation.z = 0.08;
+    lintel.material = stone;
+    const fallen = MeshBuilder.CreateBox('gateFallen', { width: 2.2, height: 0.6, depth: 0.9 }, s);
+    fallen.position = o.add(new Vector3(1.8, 0.4, 4.6));
+    fallen.rotation.set(0.1, 0.5, 0.25);
+    fallen.material = stone;
+    const portal = MeshBuilder.CreatePlane('gatePortal', { width: 3.5, height: 4.2 }, s);
+    portal.position = o.add(new Vector3(0, 2.1, 6.2));
+    portal.material = mat(s, 'gatePortalMat', new Color3(0.15, 0.05, 0.2), new Color3(0.2, 0.06, 0.28));
+    for (let i = 0; i < 6; i++) {
+      const ember = MeshBuilder.CreateSphere(`gateEmber${i}`, { diameter: 0.25 + (i % 3) * 0.1, segments: 4 }, s);
+      ember.position = o.add(new Vector3(-3 + i * 1.3, 0.2, 3.5 + (i % 2)));
+      ember.material = mat(s, `gateEmberMat${i}`, new Color3(1, 0.4, 0.1), new Color3(1, 0.35, 0.05));
+    }
+    const c = new Mannequin(s, 'companion', { color: new Color3(0.36, 0.55, 0.62), scale: 1.25, prop: 'sword', hat: 'helm' });
+    c.setTile(o.add(new Vector3(0, 0, 0.6)));
+    c.face(o.add(new Vector3(0, 0, -5)));
+    return c;
+  }
+
   /** Put the camera on a key's pose. */
   pose(k: CameraKey): void {
     const off = k.set === 'room' ? ROOM_ORIGIN : Vector3.Zero();
     this.camera.alpha = k.alpha;
     this.camera.beta = k.beta;
     this.camera.radius = k.radius;
-    this.camera.setTarget(new Vector3(k.target[0], k.target[1], k.target[2]).add(off), false, false, true);
+    const aim = new Vector3(k.target[0], k.target[1], k.target[2]).add(off);
+    this.camera.setTarget(aim, false, false, true);
+    this.lightsNear(aim);
+  }
+
+  /**
+   * Standard materials only take 4 lights, so only the lights of the set in view are on:
+   * point lights within 25 units of the aim point, and the sky light only for the Tower.
+   */
+  private lightsNear(aim: Vector3): void {
+    const atTower = aim.x < 200;
+    for (const l of this.scene.lights) {
+      const p = (l as PointLight).position;
+      l.setEnabled(p ? (atTower ? p.x < 200 : Vector3.Distance(p, aim) < 25) : atTower);
+    }
   }
 
   /** Ease between camera keys for time t (seconds into the beat). */
@@ -255,10 +321,17 @@ export class Stage {
   }
 
   /** Portrait framing for talk scenes: the speaker's upper body in the top half, the room blurred. */
-  talkShot(): void {
-    this.pose({ at: 0, set: 'room', alpha: -Math.PI / 2, beta: 1.52, radius: 4.6, target: [0, 0.62, 0.6] });
+  talkShot(place: 'room' | 'gate' = 'room'): void {
+    const z = place === 'gate' ? GATE_OFFSET.z : 0;
+    this.pose({ at: 0, set: 'room', alpha: -Math.PI / 2, beta: 1.52, radius: 4.6, target: [0, 0.62, 0.6 + z] });
     this.pipeline.depthOfFieldEnabled = true;
     this.pipeline.depthOfField.focusDistance = 4600;
     this.pipeline.depthOfField.fStop = 1.2;
+  }
+
+  /** Hero card: a slow low orbit around the Companion, sharp, for t seconds into the beat. */
+  cardShot(t: number): void {
+    this.pipeline.depthOfFieldEnabled = false;
+    this.pose({ at: 0, set: 'room', alpha: -Math.PI / 2 - 0.5 + t * 0.09, beta: 1.62, radius: 3.4 - t * 0.08, target: [0, 1.1, 0.6 + GATE_OFFSET.z] });
   }
 }

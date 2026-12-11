@@ -32,7 +32,9 @@ export type Beat =
   | { kind: 'cinematic'; id: string; title: string; target: number; keys: CameraKey[]; captions: Caption[] }
   | { kind: 'fade'; id: string; title: string; target: number; color: string }
   | { kind: 'wake'; id: string; title: string; target: number; speaker: string; lines: string[] }
-  | { kind: 'talk'; id: string; title: string; target: number; lines: TalkLine[] }
+  | { kind: 'talk'; id: string; title: string; target: number; place?: 'room' | 'gate'; lines: TalkLine[] }
+  | { kind: 'card'; id: string; title: string; target: number; name: string; tags: string[] }
+  | { kind: 'banked'; id: string; title: string; target: number; note: string }
   | { kind: 'creator'; id: string; title: string; target: number }
   | { kind: 'establish'; id: string; title: string; target: number; loading: number; keys: CameraKey[] }
   | { kind: 'stub'; id: string; title: string; target: number; note: string };
@@ -92,17 +94,24 @@ export const BEATS: Beat[] = [
       { at: 7, set: 'tower', alpha: -100 * D, beta: 58 * D, radius: 42, target: [0, 6, 0] },
     ],
   },
-  { kind: 'stub', id: 'b7', title: 'Walk tutorial', target: 35, note: 'Joystick, quest tracker "Find the Companion (0/1)", townsfolk shouting, gold pickups.' },
-  { kind: 'stub', id: 'b8', title: 'Meet the Companion', target: 10, note: 'Short talk at the broken gate.' },
-  { kind: 'stub', id: 'b9', title: 'New hero card', target: 6, note: 'Full-screen splash for the Companion with role tags.' },
-  { kind: 'stub', id: 'b10', title: 'Walk with the Companion', target: 10, note: 'Companion follows; a speech bubble says the gate is just ahead.' },
+  // Open world is banked for now (Tanshu, Dec 11): beats 7, 10 and 17 are skipped.
+  { kind: 'banked', id: 'b7', title: 'Walk tutorial', target: 0, note: 'Open world, banked.' },
+  {
+    kind: 'talk', id: 'b8', title: 'Meet the Companion', target: 10, place: 'gate',
+    lines: [
+      { speaker: 'Companion', text: "There you are! I was starting to think you'd sleep through the whole thing." },
+      { speaker: 'Companion', text: 'Something big came through that gate. Stay behind me and let me take the hits.' },
+    ],
+  },
+  { kind: 'card', id: 'b9', title: 'New hero card', target: 6, name: 'Companion', tags: ['Vanguard', 'Defender', 'Steadfast'] },
+  { kind: 'banked', id: 'b10', title: 'Walk with the Companion', target: 0, note: 'Open world, banked.' },
   { kind: 'stub', id: 'b11', title: 'Action cutscene', target: 20, note: 'Letterboxed: the Ally holds the gate against a wave, then shouts for help.' },
   { kind: 'stub', id: 'b12', title: 'Loading', target: 4, note: '' },
   { kind: 'stub', id: 'b13', title: 'First story battle', target: 20, note: 'Companion and Ally vs the wave, scripted prompt for the first ultimate.' },
   { kind: 'stub', id: 'b14', title: 'Victory', target: 8, note: 'MVP, party pose, rewards.' },
   { kind: 'stub', id: 'b15', title: 'Talk with the Ally', target: 62, note: 'The Ally introduces themself and the town, sets the goal "find what broke the gate".' },
   { kind: 'stub', id: 'b16', title: 'Upgrade tutorial', target: 22, note: 'Guided taps: hero screen, level up, back.' },
-  { kind: 'stub', id: 'b17', title: 'Track auto-path', target: 7, note: 'Track walks you toward the gate; first small fight on the road.' },
+  { kind: 'banked', id: 'b17', title: 'Track auto-path', target: 0, note: 'Open world, banked.' },
 ];
 
 /** Where each beat starts on the sheet, in seconds. */
