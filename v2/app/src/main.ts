@@ -37,8 +37,8 @@ camera.fov = 0.4; // about 23 degrees
 camera.minZ = 1;
 camera.maxZ = 200;
 
-/** Share of the screen width the grid should fill, edge to edge (binds on portrait screens). */
-const FILL_WIDTH = 1.0;
+/** Share of the screen width the grid spans. Above 1 the outer half-hexes run off the sides, so each hex is about 14% of a phone's width (Tanshu's choice, matching the reference). */
+const FILL_WIDTH = 1.19;
 /** Share of the space between the HUDs the grid should fill (binds on wide screens). */
 const FILL_HEIGHT = 0.7;
 /** World height of the tallest units' heads, so the far row's heads stay in frame. */
@@ -83,7 +83,8 @@ function fitCamera(): void {
     // Height also counts the heads of units standing on the far row.
     const head = project(new Vector3(0, UNIT_TOP, halfD - 0.5));
     const spanY = Math.max(...pts.map((p) => p.y)) - Math.min(head.y, ...pts.map((p) => p.y));
-    radius *= Math.max(spanX / (FILL_WIDTH * w), spanY / (FILL_HEIGHT * gap));
+    // Portrait phones fit by width only (the grid may run under the HUDs' fades); wide screens also cap height.
+    radius *= w < h ? spanX / (FILL_WIDTH * w) : Math.max(spanX / (FILL_WIDTH * w), spanY / (FILL_HEIGHT * gap));
     camera.radius = radius;
     const c0 = project(Vector3.Zero());
     const pxPerZ = c0.y - project(new Vector3(0, 0, 1)).y;
@@ -119,23 +120,32 @@ const ui = {
   order: $('order'), roster: $('roster'), tags: $('tags'), log: $('log'), actions: $('actions'), prompt: $('prompt'), floaters: $('floaters'),
   cancel: $<HTMLButtonElement>('btn-cancel'), auto: $<HTMLButtonElement>('btn-auto'), end: $<HTMLButtonElement>('btn-end'),
   result: $('result'), resultText: $('result-text'),
+  battle: $<HTMLButtonElement>('btn-battle'), speed: $<HTMLButtonElement>('btn-speed'), powerAlly: $('power-ally'), powerEnemy: $('power-enemy'),
 };
+
+/** The party's start area, drawn as solid hexes on the deploy step. */
+const DEPLOY_ZONE = [
+  { x: 1, y: 6 }, { x: 2, y: 6 }, { x: 3, y: 6 },
+  { x: 1, y: 7 }, { x: 2, y: 7 }, { x: 3, y: 7 },
+  { x: 1, y: 8 }, { x: 2, y: 8 }, { x: 3, y: 8 },
+];
 
 function newBattle(seed: number): Battle {
   const heroes = [
-    createHero({ id: 'han', name: 'Han', classId: 'rogue', rarity: 1, talent: 6, level: 3 }),
-    createHero({ id: 'shay', name: 'Shay', classId: 'fighter', rarity: 4, talent: 5, level: 3 }),
-    createHero({ id: 'mira', name: 'Mira', classId: 'wizard', rarity: 3, talent: 7, level: 3 }),
-    createHero({ id: 'oren', name: 'Oren', classId: 'cleric', rarity: 3, talent: 5, level: 3 }),
+    createHero({ id: 'rogue', name: 'Rogue', classId: 'rogue', rarity: 1, talent: 6, level: 3 }),
+    createHero({ id: 'fighter', name: 'Fighter', classId: 'fighter', rarity: 4, talent: 5, level: 3 }),
+    createHero({ id: 'wizard', name: 'Wizard', classId: 'wizard', rarity: 3, talent: 7, level: 3 }),
+    createHero({ id: 'cleric', name: 'Cleric', classId: 'cleric', rarity: 3, talent: 5, level: 3 }),
   ];
-  const heroPos = [{ x: 1, y: 6 }, { x: 2, y: 7 }, { x: 0, y: 7 }, { x: 1, y: 8 }];
+  // The outer half-columns are cropped on phones, so units start inside columns 1-6.
+  const heroPos = [{ x: 2, y: 6 }, { x: 2, y: 7 }, { x: 1, y: 7 }, { x: 2, y: 8 }];
   const enemies = [
     monsterToCombatant('goblin', 'g1', 'enemies', 'A'),
     monsterToCombatant('goblin', 'g2', 'enemies', 'B'),
     monsterToCombatant('goblin', 'g3', 'enemies', 'C'),
     monsterToCombatant('hobgoblin', 'hob', 'enemies'),
   ];
-  const enemyPos = [{ x: 5, y: 2 }, { x: 6, y: 1 }, { x: 7, y: 2 }, { x: 6, y: 0 }];
+  const enemyPos = [{ x: 4, y: 2 }, { x: 5, y: 1 }, { x: 6, y: 2 }, { x: 5, y: 0 }];
   return new Battle({
     width: W,
     height: H,
@@ -158,10 +168,15 @@ function startBattle(): void {
   ui.result.hidden = true;
   ui.log.innerHTML = '';
   const seed = Number(new URLSearchParams(location.search).get('seed')) || (Date.now() % 1e9);
-  view = new BattleView(scene, camera, newBattle(seed), ui);
+  view = new BattleView(scene, camera, newBattle(seed), ui, DEPLOY_ZONE);
   void view.start();
 }
 $('btn-restart').onclick = () => startBattle();
+// Leaving the floor returns to a fresh deploy for now; floor select comes later.
+$('btn-back').onclick = () => startBattle();
+$('btn-menu').onclick = () => { $('menu').hidden = !$('menu').hidden; };
+$('menu-close').onclick = () => { $('menu').hidden = true; };
+$('menu-restart').onclick = () => { $('menu').hidden = true; startBattle(); };
 
 startBattle();
 fitCamera();

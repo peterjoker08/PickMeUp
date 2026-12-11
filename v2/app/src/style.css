@@ -16,7 +16,30 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 #app { position: fixed; inset: 0; }
 #scene { width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
 #top { position: absolute; top: 0; left: 0; right: 0; padding: calc(var(--safe-top) + 8px) 10px 8px; background: linear-gradient(var(--panel), transparent); pointer-events: none; }
-#title { font-weight: 700; letter-spacing: 0.04em; color: var(--accent); text-align: center; margin-bottom: 6px; }
+#hudbar { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px; }
+#stage { text-align: center; flex: 1; min-width: 0; }
+#title { font-weight: 700; letter-spacing: 0.04em; color: var(--accent); font-size: 16px; text-shadow: 0 1px 3px #000; }
+#subtitle { font-size: 11px; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; }
+.power { display: flex; align-items: center; gap: 5px; padding: 3px 9px 3px 4px; border-radius: 14px; background: rgba(20, 18, 28, 0.75); border: 1px solid var(--line); font-size: 14px; min-width: 76px; }
+.power.enemy { flex-direction: row; justify-content: flex-end; padding: 3px 4px 3px 9px; }
+.power .crest { width: 22px; height: 22px; border-radius: 7px; display: grid; place-items: center; font-size: 12px; color: #111; }
+.power.ally .crest { background: var(--hero); }
+.power.enemy .crest { background: var(--enemy); }
+.round { position: absolute; right: 12px; top: -52px; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: rgba(20, 18, 28, 0.8); color: var(--text); font-size: 18px; z-index: 2; }
+#menu { position: absolute; right: 12px; bottom: calc(100% + 60px); display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); z-index: 3; }
+#menu[hidden] { display: none; }
+/* Deploy step: show party slots and the Battle button, hide fight controls. */
+#deploy { display: none; gap: 8px; margin-top: auto; }
+body.deploy #deploy { display: flex; }
+body.deploy #controls, body.deploy #actions, body.deploy #order { display: none; }
+.ctl.back { flex: 0 0 64px; font-size: 20px; }
+.ctl.battle { flex: 1; padding: 16px; font-size: 20px; font-weight: 800; letter-spacing: 0.06em; color: #1b1606; border: none;
+  background: linear-gradient(180deg, #ffd873, #e3a92e); box-shadow: 0 3px 0 #9c6d14, 0 6px 14px rgba(0, 0, 0, 0.4); }
+.ctl.speed { flex: 0 0 56px; }
+body.deploy #roster { gap: 6px; }
+body.deploy .card .art { height: 52px; }
+body.deploy .card .init { font-size: 22px; }
+.card.empty { border: 1px dashed rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.03); }
 #order { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
 .chip { width: 38px; text-align: center; opacity: 0.9; }
 .chip .face { width: 34px; height: 34px; margin: 0 auto; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 13px; border: 2px solid transparent; color: #111; }
@@ -27,13 +50,13 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .chip.heroes .bar i { background: var(--hero); }
 .chip.enemies .bar i { background: var(--enemy); }
 #prompt { text-align: center; font-size: 13px; color: var(--accent); pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 17px; }
-/* Bottom panel: a "system window" in the novel's spirit, dark indigo with a gold rule,
+/* Bottom panel: dark indigo with a gold rule,
    taking about the bottom 30% of a phone screen. */
 #bottom { position: absolute; bottom: 0; left: 0; right: 0; min-height: 30vh; display: flex; flex-direction: column; gap: 8px;
   padding: 12px 10px calc(var(--safe-bottom) + 10px); background: linear-gradient(#211d33, #15121f); border-top: 2px solid rgba(242, 193, 78, 0.55);
   border-radius: 18px 18px 0 0; box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.35); }
 #bottom #controls { margin-top: auto; }
-#log { position: absolute; left: 10px; right: 10px; bottom: calc(30vh + 8px); font-size: 11px; color: var(--muted); pointer-events: none; text-shadow: 0 1px 3px #000; }
+#log { position: absolute; left: 10px; right: 60px; bottom: calc(30vh + 8px); font-size: 11px; color: var(--muted); pointer-events: none; text-shadow: 0 1px 3px #000; }
 #log div { display: none; }
 #log div:nth-last-child(-n+2) { display: block; }
 #log div:last-child { color: var(--text); }

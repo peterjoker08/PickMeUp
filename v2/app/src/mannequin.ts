@@ -1,3 +1,4 @@
+import { clock } from './speed';
 import {
   Color3, Mesh, MeshBuilder, Scene, StandardMaterial, TransformNode, Vector3,
 } from '@babylonjs/core';
@@ -131,7 +132,7 @@ export class Mannequin {
     this.rShoulder.rotation.z = 0.12;
     this.addProp(style.prop);
 
-    this.observer = scene.onBeforeRenderObservable.add(() => this.update(scene.getEngine().getDeltaTime() / 1000));
+    this.observer = scene.onBeforeRenderObservable.add(() => this.update((scene.getEngine().getDeltaTime() / 1000) * clock.scale));
   }
 
   private track(m: Mesh): void {
@@ -276,7 +277,7 @@ export class Mannequin {
     return new Promise((resolve) => {
       let el = 0;
       const obs = this.scene.onBeforeRenderObservable.add(() => {
-        el += this.scene.getEngine().getDeltaTime() / 1000;
+        el += (this.scene.getEngine().getDeltaTime() / 1000) * clock.scale;
         const k = Math.min(1, el / Math.max(0.001, seconds));
         fn(k);
         if (k >= 1) {

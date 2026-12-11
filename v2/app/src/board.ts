@@ -1,5 +1,5 @@
 import { Color3, Mesh, MeshBuilder, Scene, StandardMaterial, Vector3 } from '@babylonjs/core';
-import { hexDistance, type Position } from '@pickmeup/rules';
+import type { Position } from '@pickmeup/rules';
 import { rockPile } from './scenery';
 
 export type TileState = 'none' | 'move' | 'target' | 'area';
@@ -17,9 +17,9 @@ export function gridBounds(width: number, height: number): { halfW: number; half
 /** The hex grid the battle is played on (pointy-top, odd rows shifted right, like the rules engine). */
 export class Board {
   private tiles = new Map<string, Mesh>();
-  private mats: Record<TileState | 'a' | 'b' | 'faint', StandardMaterial>;
-  /** Hexes near a unit; tiles away from these fade out so the grid has no hard edge. */
-  private focus: Position[] = [];
+  private mats: Record<TileState | 'faint' | 'deploy' | 'enemy', StandardMaterial>;
+  private enemies: Position[] = [];
+  private deploy: Position[] = [];
   private ring: Mesh;
 
   constructor(private scene: Scene, readonly width: number, readonly height: number, blocked: Position[]) {
@@ -31,20 +31,32 @@ export class Board {
       m.alpha = alpha;
       return m;
     };
-    // Light, see-through hexes laid on the ground; highlights are stronger.
+    // The grid reads as thin drawn outlines; fills appear only where they mean something.
     this.mats = {
-      a: mk('tileA', new Color3(0.98, 0.86, 0.66), 0.28, 0.25),
-      b: mk('tileB', new Color3(0.98, 0.86, 0.66), 0.22, 0.25),
-      none: mk('tileNone', new Color3(0.98, 0.86, 0.66), 0.32, 0.25),
+      none: mk('tileNone', new Color3(0.98, 0.9, 0.75), 0.06, 0.3),
+      deploy: mk('tileDeploy', new Color3(0.93, 0.86, 0.72), 0.62, 0.45),
+      enemy: mk('tileEnemy', new Color3(0.85, 0.25, 0.2), 0.4, 0.35),
       move: mk('tileMove', new Color3(0.35, 0.6, 1), 0.55, 0.35),
       target: mk('tileTarget', new Color3(0.95, 0.3, 0.25), 0.7, 0.4),
       faint: mk('tileFaint', new Color3(0.98, 0.86, 0.66), 0.05, 0.25),
       area: mk('tileArea', new Color3(1, 0.55, 0.2), 0.6, 0.35),
     };
     const blockedSet = new Set(blocked.map((p) => `${p.x},${p.y}`));
+    // One outline mesh, instanced on every hex: a flat six-sided ring.
+    const lineMat = mk('hexLine', new Color3(1, 0.97, 0.9), 0.55, 0.9);
+    const lineSrc = MeshBuilder.CreateTorus('hexLineSrc', { diameter: 2 * R * 0.985, thickness: 0.035, tessellation: 6 }, scene);
+    lineSrc.rotation.y = Math.PI / 6;
+    lineSrc.scaling.y = 0.25;
+    lineSrc.material = lineMat;
+    lineSrc.isPickable = false;
+    lineSrc.setEnabled(false);
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
-        const t = MeshBuilder.CreateCylinder(`tile-${x}-${y}`, { diameter: 2 * R * 0.93, height: 0.04, tessellation: 6 }, scene);
+        const t = MeshBuilder.CreateCylinder(`tile-${x}-${y}`, { diameter: 2 * R * 0.95, height: 0.02, tessellation: 6 }, scene);
+        const line = lineSrc.createInstance(`tileLine-${x}-${y}`);
+        line.position = this.world({ x, y });
+        line.position.y = 0.025;
+        line.isPickable = false;
         t.rotation.y = Math.PI / 6; // pointy-top
         t.position = this.world({ x, y });
         t.position.y = 0;
@@ -82,17 +94,17 @@ export class Board {
     }
   }
 
-  /** Three-colour pattern so neighbouring hexes never share a shade. */
-  /** Keep full-strength tiles only within a hex of these positions (the units). */
-  setFocus(positions: Position[]): void {
-    this.focus = positions;
+  /** Hexes held by enemies get a red fill; the deploy area a solid light fill. */
+  setMarks(enemies: Position[], deploy: Position[]): void {
+    this.enemies = enemies;
+    this.deploy = deploy;
   }
 
   private shade(x: number, y: number): StandardMaterial {
-    if (this.focus.length && !this.focus.some((p) => hexDistance(p, { x, y }) <= 1)) return this.mats.faint;
-    const q = x - (y - (y & 1)) / 2;
-    const k = (((q - y) % 3) + 3) % 3;
-    return k === 0 ? this.mats.a : k === 1 ? this.mats.b : this.mats.none;
+    const at = (p: Position) => p.x === x && p.y === y;
+    if (this.enemies.some(at)) return this.mats.enemy;
+    if (this.deploy.some(at)) return this.mats.deploy;
+    return this.mats.none;
   }
 
   mark(positions: Position[], state: TileState): void {

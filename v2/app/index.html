@@ -16,15 +16,29 @@
       <div id="tags"></div>
       <div id="floaters"></div>
       <header id="top">
-        <div id="title">Tower · Floor 1</div>
+        <div id="hudbar">
+          <div class="power ally"><span class="crest">✦</span><b id="power-ally">0</b></div>
+          <div id="stage"><div id="title">Tower · Floor 1</div><div id="subtitle">Floor Trial</div></div>
+          <div class="power enemy"><b id="power-enemy">0</b><span class="crest">☗</span></div>
+        </div>
         <div id="order"></div>
       </header>
       <div id="log"></div>
       <footer id="bottom">
+        <button id="btn-menu" class="round" aria-label="Menu">⋯</button>
+        <div id="menu" hidden>
+          <button id="menu-restart" class="ctl">Restart floor</button>
+          <button id="menu-close" class="ctl">Close</button>
+        </div>
         <div id="prompt"></div>
         <div id="roster"></div>
         <div id="actions"></div>
+        <div id="deploy">
+          <button id="btn-back" class="ctl back" aria-label="Leave floor">←</button>
+          <button id="btn-battle" class="ctl battle">Battle</button>
+        </div>
         <div id="controls">
+          <button id="btn-speed" class="ctl speed">×1</button>
           <button id="btn-cancel" class="ctl" hidden>Cancel</button>
           <button id="btn-auto" class="ctl">Auto: off</button>
           <button id="btn-end" class="ctl primary">End turn</button>

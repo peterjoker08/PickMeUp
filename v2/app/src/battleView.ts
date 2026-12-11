@@ -3,6 +3,7 @@ import {
   Battle, takeTurn, tileDistance, TILE_FEET, type ActionDef, type BattleEvent, type Combatant, type Position,
 } from '@pickmeup/rules';
 import { Board } from './board';
+import { clock } from './speed';
 import { Mannequin, type MannequinStyle } from './mannequin';
 import { narrate } from './narrate';
 import { buildScenery } from './scenery';
@@ -12,7 +13,7 @@ import { buildScenery } from './scenery';
  * Units are drawn larger than life against the 5-foot hexes, diorama style, so they
  * read clearly on a phone (about 10-11% of a phone screen's height, with 8 hexes across the width).
  */
-const UNIT_SCALE = 1.65;
+const UNIT_SCALE = 1.4;
 const UNIT_SLIM = 0.9;
 
 export function styleFor(c: Combatant): MannequinStyle {
@@ -45,6 +46,18 @@ interface UI {
   end: HTMLButtonElement;
   result: HTMLElement;
   resultText: HTMLElement;
+  battle?: HTMLButtonElement;
+  speed?: HTMLButtonElement;
+  powerAlly?: HTMLElement;
+  powerEnemy?: HTMLElement;
+}
+
+/** Party slots shown on the deploy step. */
+const PARTY_SLOTS = 6;
+
+/** A rough strength score for the power read-out: our own formula, not a rules value. */
+function power(c: Combatant): number {
+  return Math.round(c.maxHp * 6 + c.level * 45 + c.ac * 8);
 }
 
 type Mode = { kind: 'move' } | { kind: 'target'; action: ActionDef };
@@ -55,6 +68,8 @@ export class BattleView {
   private cursor = 0;
   private busy = false;
   private auto = false;
+  /** 'deploy' is the pre-fight step: party shown in its start area, waiting for Battle. */
+  private phase: 'deploy' | 'fight' = 'deploy';
   private mode: Mode = { kind: 'move' };
   private lines: string[] = [];
   private floaters: { el: HTMLElement; pos: Vector3; born: number }[] = [];
@@ -62,7 +77,7 @@ export class BattleView {
   private disposed = false;
   private cleanups: (() => void)[] = [];
 
-  constructor(private scene: Scene, private camera: Camera, private battle: Battle, private ui: UI) {
+  constructor(private scene: Scene, private camera: Camera, private battle: Battle, private ui: UI, private deployZone: Position[] = []) {
     this.board = new Board(scene, battle.width, battle.height, [...battle.blocked].map((k) => {
       const [x, y] = k.split(',').map(Number) as [number, number];
       return { x, y };
@@ -100,6 +115,16 @@ export class BattleView {
       el.onclick = fn;
       this.cleanups.push(() => (el.onclick = null));
     };
+    if (ui.speed) {
+      const speed = ui.speed;
+      speed.textContent = `×${clock.scale}`;
+      on(speed, () => {
+        clock.scale = clock.scale === 1 ? 2 : 1;
+        speed.textContent = `×${clock.scale}`;
+      });
+    }
+    document.body.classList.add('deploy');
+    this.cleanups.push(() => document.body.classList.remove('deploy'));
     on(ui.cancel, () => this.setMode({ kind: 'move' }));
     on(ui.end, () => void this.endHeroTurn());
     on(ui.auto, () => {
@@ -110,6 +135,21 @@ export class BattleView {
   }
 
   async start(): Promise<void> {
+    // Deploy step: the party waits in its start area until the player taps Battle.
+    this.phase = 'deploy';
+    this.ui.prompt.textContent = 'Your party is in position. Tap Battle to begin.';
+    this.refresh();
+    const battleBtn = this.ui.battle;
+    if (battleBtn) {
+      await new Promise<void>((resolve) => {
+        battleBtn.onclick = () => resolve();
+        this.cleanups.push(() => (battleBtn.onclick = null));
+      });
+      battleBtn.onclick = null;
+    }
+    if (this.disposed) return;
+    this.phase = 'fight';
+    document.body.classList.remove('deploy');
     this.battle.start();
     await this.playLog();
     await this.continueFlow();
@@ -363,9 +403,12 @@ export class BattleView {
           const cls = ['card', c.id === cur?.id && !b.ended ? 'current' : '', c.hp === 0 ? 'down' : ''].join(' ');
           return `<div class="${cls}" style="--tint:${PORTRAIT_COLOR(c)}"><div class="art"><span class="glyph">${glyphFor(c)}</span><span class="init">${escapeHtml(c.name.slice(0, 1))}</span></div><div class="name">${escapeHtml(c.name)}</div><div class="lv">Lv ${c.level}</div><div class="hp"><i style="width:${pct}%"></i></div></div>`;
         })
-        .join('');
+        .join('') + (this.phase === 'deploy' ? '<div class="card empty"></div>'.repeat(Math.max(0, PARTY_SLOTS - b.combatants.filter((c) => c.team === 'heroes').length)) : '');
     }
-    this.board.setFocus(b.combatants.filter((c) => !c.dead).map((c) => c.pos));
+    const alive = b.combatants.filter((c) => !c.dead);
+    this.board.setMarks(alive.filter((c) => c.team === 'enemies').map((c) => c.pos), this.phase === 'deploy' ? this.deployZone : []);
+    if (this.ui.powerAlly) this.ui.powerAlly.textContent = alive.filter((c) => c.team === 'heroes').reduce((n, c) => n + power(c), 0).toLocaleString();
+    if (this.ui.powerEnemy) this.ui.powerEnemy.textContent = alive.filter((c) => c.team === 'enemies').reduce((n, c) => n + power(c), 0).toLocaleString();
     this.board.clear();
     this.board.showRing(cur && !b.ended ? cur.pos : null);
     const heroTurn = this.isHeroTurn() && !this.busy && !this.auto;
@@ -439,5 +482,5 @@ function glyphFor(c: Combatant): string {
   return '✚';
 }
 
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms / clock.scale));
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
