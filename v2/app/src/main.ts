@@ -44,7 +44,7 @@ const FILL_HEIGHT = 0.7;
 /** World height of the tallest units' heads, so the far row's heads stay in frame. */
 const UNIT_TOP = 2.4;
 /** Where the grid's centre sits, as a share of the way down the space between the HUDs. */
-const CENTER_AT = 0.5;
+const CENTER_AT = 0.56;
 
 /**
  * Measure, don't guess: project the grid's corners at the current distance, then scale the
@@ -116,7 +116,7 @@ scene.onNewMeshAddedObservable.add((m) => {
 });
 
 const ui = {
-  order: $('order'), tags: $('tags'), log: $('log'), actions: $('actions'), prompt: $('prompt'), floaters: $('floaters'),
+  order: $('order'), roster: $('roster'), tags: $('tags'), log: $('log'), actions: $('actions'), prompt: $('prompt'), floaters: $('floaters'),
   cancel: $<HTMLButtonElement>('btn-cancel'), auto: $<HTMLButtonElement>('btn-auto'), end: $<HTMLButtonElement>('btn-end'),
   result: $('result'), resultText: $('result-text'),
 };

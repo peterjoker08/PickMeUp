@@ -26,11 +26,30 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .chip .bar i { display: block; height: 100%; }
 .chip.heroes .bar i { background: var(--hero); }
 .chip.enemies .bar i { background: var(--enemy); }
-#prompt { position: absolute; left: 50%; top: calc(var(--safe-top) + 92px); transform: translateX(-50%); background: var(--panel); border: 1px solid var(--line); padding: 6px 12px; border-radius: 16px; font-size: 13px; pointer-events: none; white-space: nowrap; }
-#prompt:empty { display: none; }
-#bottom { position: absolute; bottom: 0; left: 0; right: 0; padding: 8px 10px calc(var(--safe-bottom) + 10px); background: linear-gradient(transparent, var(--panel) 18%); }
-#log { min-height: 54px; font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+#prompt { text-align: center; font-size: 13px; color: var(--accent); pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 17px; }
+/* Bottom panel: a "system window" in the novel's spirit, dark indigo with a gold rule,
+   taking about the bottom 30% of a phone screen. */
+#bottom { position: absolute; bottom: 0; left: 0; right: 0; min-height: 30vh; display: flex; flex-direction: column; gap: 8px;
+  padding: 12px 10px calc(var(--safe-bottom) + 10px); background: linear-gradient(#211d33, #15121f); border-top: 2px solid rgba(242, 193, 78, 0.55);
+  border-radius: 18px 18px 0 0; box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.35); }
+#bottom #controls { margin-top: auto; }
+#log { position: absolute; left: 10px; right: 10px; bottom: calc(30vh + 8px); font-size: 11px; color: var(--muted); pointer-events: none; text-shadow: 0 1px 3px #000; }
+#log div { display: none; }
+#log div:nth-last-child(-n+2) { display: block; }
 #log div:last-child { color: var(--text); }
+#roster { display: flex; gap: 8px; }
+.card { flex: 1; min-width: 0; border-radius: 12px; padding: 4px 4px 6px; background: linear-gradient(160deg, color-mix(in srgb, var(--tint) 55%, #1a1726), #1a1726 75%);
+  border: 1px solid rgba(255, 255, 255, 0.14); text-align: center; position: relative; }
+.card .art { height: 46px; border-radius: 9px; background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--tint) 80%, #fff 20%), var(--tint) 60%, color-mix(in srgb, var(--tint) 50%, #000) 100%);
+  display: grid; place-items: center; position: relative; }
+.card .init { font-size: 24px; font-weight: 800; color: rgba(0, 0, 0, 0.55); }
+.card .glyph { position: absolute; top: 3px; left: 4px; font-size: 11px; color: rgba(0, 0, 0, 0.6); }
+.card .name { font-size: 11px; font-weight: 700; margin-top: 3px; }
+.card .lv { position: absolute; top: 6px; right: 7px; font-size: 9px; font-weight: 700; color: #1b1606; background: var(--accent); border-radius: 6px; padding: 0 4px; }
+.card .hp { height: 4px; border-radius: 2px; background: rgba(0, 0, 0, 0.5); margin: 3px 4px 0; overflow: hidden; }
+.card .hp i { display: block; height: 100%; background: var(--hero); }
+.card.current { border-color: var(--accent); box-shadow: 0 0 10px rgba(242, 193, 78, 0.45); }
+.card.down { filter: grayscale(1); opacity: 0.5; }
 #actions { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: none; }
 #actions::-webkit-scrollbar { display: none; }
 .act { flex: 0 0 auto; min-width: 74px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line); background: #24212f; color: var(--text); font-size: 12px; text-align: center; }

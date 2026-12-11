@@ -34,6 +34,7 @@ const PORTRAIT_COLOR = (c: Combatant) => styleFor(c).color.toHexString();
 
 interface UI {
   order: HTMLElement;
+  roster?: HTMLElement;
   tags: HTMLElement;
   log: HTMLElement;
   actions: HTMLElement;
@@ -353,6 +354,17 @@ export class BattleView {
         return `<div class="${cls}"><div class="face" style="background:${PORTRAIT_COLOR(c)}">${escapeHtml(c.name.slice(0, 2))}</div><div class="bar"><i style="width:${pct}%"></i></div></div>`;
       })
       .join('');
+    // Party cards in the bottom panel.
+    if (this.ui.roster) {
+      this.ui.roster.innerHTML = b.combatants
+        .filter((c) => c.team === 'heroes')
+        .map((c) => {
+          const pct = Math.round((c.hp / c.maxHp) * 100);
+          const cls = ['card', c.id === cur?.id && !b.ended ? 'current' : '', c.hp === 0 ? 'down' : ''].join(' ');
+          return `<div class="${cls}" style="--tint:${PORTRAIT_COLOR(c)}"><div class="art"><span class="glyph">${glyphFor(c)}</span><span class="init">${escapeHtml(c.name.slice(0, 1))}</span></div><div class="name">${escapeHtml(c.name)}</div><div class="lv">Lv ${c.level}</div><div class="hp"><i style="width:${pct}%"></i></div></div>`;
+        })
+        .join('');
+    }
     this.board.setFocus(b.combatants.filter((c) => !c.dead).map((c) => c.pos));
     this.board.clear();
     this.board.showRing(cur && !b.ended ? cur.pos : null);
