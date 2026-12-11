@@ -5,6 +5,7 @@ import {
 import { Board } from './board';
 import { Mannequin, type MannequinStyle } from './mannequin';
 import { narrate } from './narrate';
+import { buildScenery } from './scenery';
 
 /** Colours, props and head shapes that tell units apart while every model is the same mannequin. */
 export function styleFor(c: Combatant): MannequinStyle {
@@ -58,6 +59,7 @@ export class BattleView {
       const [x, y] = k.split(',').map(Number) as [number, number];
       return { x, y };
     }));
+    buildScenery(scene, this.board.bounds, 7);
     for (const c of battle.combatants) {
       const m = new Mannequin(scene, c.id, styleFor(c));
       m.setTile(this.board.world(c.pos));
