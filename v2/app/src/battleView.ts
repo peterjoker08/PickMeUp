@@ -35,8 +35,6 @@ interface UI {
   cancel: HTMLButtonElement;
   auto: HTMLButtonElement;
   end: HTMLButtonElement;
-  modeBtn: HTMLButtonElement;
-  pause: HTMLButtonElement;
   result: HTMLElement;
   resultText: HTMLElement;
 }
@@ -48,12 +46,6 @@ export class BattleView {
   private avatars = new Map<string, Mannequin>();
   private cursor = 0;
   private busy = false;
-  /** Real-time: everyone acts on staggered timers and heroes fight on their own; you tap abilities. */
-  private realtime = true;
-  private paused = false;
-  private loopRunning = false;
-  private queued = new Map<string, string>();
-  private chains = new Map<string, Promise<void>>();
   private auto = false;
   private mode: Mode = { kind: 'move' };
   private lines: string[] = [];
@@ -98,18 +90,6 @@ export class BattleView {
     };
     on(ui.cancel, () => this.setMode({ kind: 'move' }));
     on(ui.end, () => void this.endHeroTurn());
-    on(ui.modeBtn, () => {
-      if (this.battle.ended) return;
-      this.realtime = !this.realtime;
-      this.queued.clear();
-      this.mode = { kind: 'move' };
-      this.refresh();
-      if (this.realtime && !this.loopRunning && !this.busy) void this.realtimeLoop();
-    });
-    on(ui.pause, () => {
-      this.paused = !this.paused;
-      this.refresh();
-    });
     on(ui.auto, () => {
       this.auto = !this.auto;
       this.refresh();
@@ -120,79 +100,7 @@ export class BattleView {
   async start(): Promise<void> {
     this.battle.start();
     await this.playLog();
-    if (this.realtime) await this.realtimeLoop();
-    else await this.continueFlow();
-  }
-
-  /**
-   * Real-time play. The rules still resolve one creature at a time in initiative order,
-   * but a new creature starts acting every TURN_GAP ms while others are still animating,
-   * so the fight plays out simultaneously. A creature waits for its own last animation
-   * before acting again.
-   */
-  private async realtimeLoop(): Promise<void> {
-    if (this.loopRunning) return;
-    this.loopRunning = true;
-    const TURN_GAP = 380;
-    while (!this.disposed && !this.battle.ended && this.realtime) {
-      if (this.paused) {
-        await wait(100);
-        continue;
-      }
-      const c = this.battle.current!;
-      await (this.chains.get(c.id) ?? Promise.resolve());
-      if (!this.realtime || this.disposed || this.paused) continue;
-      const prefer = c.team === 'heroes' ? this.queued.get(c.id) : undefined;
-      // Heroes keep their big ability for the player to trigger.
-      const ult = c.team === 'heroes' ? this.ultimateFor(c) : undefined;
-      const res = takeTurn(this.battle, { prefer, reserve: ult ? [ult.id] : [] });
-      if (res.usedPreferred) this.queued.delete(c.id);
-      const events = this.battle.log.slice(this.cursor);
-      this.cursor = this.battle.log.length;
-      this.enqueue(c.id, events);
-      if (!this.battle.ended) this.refresh();
-      await wait(TURN_GAP);
-    }
-    this.loopRunning = false;
-    if (this.battle.ended) {
-      await Promise.all([...this.chains.values()]);
-      this.refresh();
-    } else if (!this.realtime && !this.disposed) {
-      await Promise.all([...this.chains.values()]);
-      await this.continueFlow();
-    }
-  }
-
-  /** Queue a creature's events on its own animation track. */
-  private enqueue(actorId: string, events: BattleEvent[]): void {
-    const prev = this.chains.get(actorId) ?? Promise.resolve();
-    const next = prev.then(async () => {
-      for (const e of events) {
-        if (this.disposed) return;
-        if (e.type === 'battleEnd') continue;
-        const line = narrate(this.battle, e);
-        if (line) this.pushLine(line);
-        await this.animate(e);
-      }
-    });
-    this.chains.set(actorId, next);
-  }
-
-  /** The one ability shown as a hero's big button in real-time mode. */
-  private ultimateFor(c: Combatant): ActionDef | undefined {
-    const order = ['fireball', 'scorchingRay', 'magicMissile', 'healingWord', 'actionSurge', 'secondWind', 'shortbow'];
-    for (const id of order) {
-      const a = c.actions.find((x) => x.id === id);
-      if (a) return a;
-    }
-    return undefined;
-  }
-
-  private ultimateReady(c: Combatant, a: ActionDef): boolean {
-    if (!this.battle.isActive(c)) return false;
-    if (a.usesPerRest && (c.uses[a.id] ?? 0) <= 0) return false;
-    if (a.slotLevel && this.battle.slotFor(c, a.slotLevel) === null) return false;
-    return true;
+    await this.continueFlow();
   }
 
   dispose(): void {
@@ -242,7 +150,7 @@ export class BattleView {
   // ---------- input ----------
 
   private async onTap(pos: Position, unitId?: string): Promise<void> {
-    if (this.realtime || this.busy || !this.isHeroTurn() || this.auto) return;
+    if (this.busy || !this.isHeroTurn() || this.auto) return;
     const c = this.battle.current!;
     if (this.mode.kind === 'move') {
       if (unitId) return;
@@ -263,7 +171,7 @@ export class BattleView {
   }
 
   private async onAction(a: ActionDef): Promise<void> {
-    if (this.realtime || this.busy || !this.isHeroTurn()) return;
+    if (this.busy || !this.isHeroTurn()) return;
     const c = this.battle.current!;
     const selfOnly = a.kind === 'special' || (a.kind === 'heal' && a.selfOnly);
     if (selfOnly) {
@@ -359,10 +267,8 @@ export class BattleView {
         await wait(200);
         break;
       case 'turnStart':
-        if (!this.realtime) {
-          this.refresh();
-          await wait(120);
-        }
+        this.refresh();
+        await wait(120);
         break;
     }
   }
@@ -437,50 +343,7 @@ export class BattleView {
       })
       .join('');
     this.board.clear();
-    this.ui.modeBtn.textContent = this.realtime ? 'Real-time' : 'Turn-based';
-    this.ui.pause.hidden = !this.realtime || !!b.ended;
-    this.ui.pause.textContent = this.paused ? 'Resume' : 'Pause';
-    this.ui.auto.hidden = this.realtime;
-    this.ui.end.hidden = this.realtime;
-    if (this.realtime && !b.ended) {
-      this.board.showRing(null);
-      this.ui.cancel.hidden = true;
-      this.ui.prompt.textContent = this.paused ? 'Paused' : 'Tap a hero’s ability to use it on their next move';
-      // Update the ability buttons in place, so a tap is never lost to a re-render.
-      const heroes = b.combatants.filter((x) => x.team === 'heroes');
-      if (this.ui.actions.dataset.mode !== 'rt') {
-        this.ui.actions.innerHTML = '';
-        this.ui.actions.dataset.mode = 'rt';
-        for (const h of heroes) {
-          const btn = document.createElement('button');
-          btn.className = 'act ult';
-          btn.dataset.hero = h.id;
-          btn.onclick = () => {
-            const a = this.ultimateFor(h);
-            if (!a || !this.ultimateReady(h, a)) return;
-            if (this.queued.get(h.id) === a.id) this.queued.delete(h.id);
-            else this.queued.set(h.id, a.id);
-            this.refresh();
-          };
-          this.ui.actions.appendChild(btn);
-        }
-      }
-      for (const h of heroes) {
-        const btn = this.ui.actions.querySelector<HTMLButtonElement>(`[data-hero="${h.id}"]`);
-        if (!btn) continue;
-        const a = this.ultimateFor(h);
-        const ready = !!a && this.ultimateReady(h, a);
-        if (!ready) this.queued.delete(h.id);
-        const queued = this.queued.has(h.id);
-        btn.classList.toggle('queued', queued);
-        btn.disabled = !ready;
-        const html = `<span class="who" style="color:${PORTRAIT_COLOR(h)}">${escapeHtml(h.name)}</span>${a ? escapeHtml(a.name) : '—'}<small>${queued ? 'Ready' : a ? describe(h, a) : ''}</small>`;
-        if (btn.innerHTML !== html) btn.innerHTML = html;
-      }
-      return;
-    }
     this.board.showRing(cur && !b.ended ? cur.pos : null);
-    delete this.ui.actions.dataset.mode;
     const heroTurn = this.isHeroTurn() && !this.busy && !this.auto;
     this.ui.end.disabled = !heroTurn;
     this.ui.auto.textContent = `Auto: ${this.auto ? 'on' : 'off'}`;

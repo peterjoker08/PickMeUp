@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { simulate, takeTurn } from '../src/ai';
+import { simulate } from '../src/ai';
 import { Battle } from '../src/battle';
 import { MONSTERS, monsterToCombatant } from '../src/data/monsters';
 import { SeededDice } from '../src/dice';
@@ -58,51 +58,6 @@ describe('auto mode', () => {
     }
     expect(fireballs).toBeGreaterThan(0);
     expect(heals).toBeGreaterThan(0);
-  });
-});
-
-describe('player-chosen abilities (ultimates)', () => {
-  function duo(seed: number, cls: ClassId, enemy = 'ogre') {
-    const hero = heroToCombatant(createHero({ id: 'h', name: 'H', classId: cls, rarity: 5, talent: 5, level: 5 }));
-    const ally = heroToCombatant(createHero({ id: 'a', name: 'A', classId: 'fighter', rarity: 3, talent: 5, level: 5 }));
-    const b = new Battle({
-      width: 10, height: 10, dice: new SeededDice(seed),
-      combatants: [
-        { template: hero, pos: { x: 2, y: 8 } },
-        { template: ally, pos: { x: 3, y: 8 } },
-        { template: monsterToCombatant(enemy, 'm'), pos: { x: 4, y: 2 } },
-      ],
-    });
-    b.start();
-    for (let i = 0; i < 10 && b.current?.id !== 'h' && !b.ended; i++) takeTurn(b);
-    expect(b.current?.id).toBe('h');
-    return b;
-  }
-
-  it('a wizard casts Fireball on request, even at a single target', () => {
-    const b = duo(3, 'wizard');
-    expect(takeTurn(b, { prefer: 'fireball' }).usedPreferred).toBe(true);
-    expect(b.log.some((e) => e.type === 'spellSlot' && e.id === 'h' && e.level === 3)).toBe(true);
-  });
-
-  it('a cleric heals the most hurt ally on request', () => {
-    const b = duo(4, 'cleric');
-    b.get('a').hp -= 5;
-    expect(takeTurn(b, { prefer: 'healingWord' }).usedPreferred).toBe(true);
-    expect(b.log.some((e) => e.type === 'heal' && e.source === 'h')).toBe(true);
-  });
-
-  it('never uses reserved abilities by itself', () => {
-    for (let seed = 0; seed < 10; seed++) {
-      const b = duo(seed, 'wizard');
-      for (let i = 0; i < 12 && !b.ended; i++) takeTurn(b, { reserve: ['fireball', 'scorchingRay', 'magicMissile'] });
-      expect(b.log.some((e) => e.type === 'spellSlot')).toBe(false);
-    }
-  });
-
-  it('reports false when the ability can’t be used', () => {
-    const b = duo(5, 'fighter');
-    expect(takeTurn(b, { prefer: 'fireball' }).usedPreferred).toBe(false);
   });
 });
 

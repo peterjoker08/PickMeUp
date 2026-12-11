@@ -35,11 +35,8 @@ export function expectedDamage(b: Battle, c: Combatant, t: Combatant, a: DamageA
   return b.hitChance(c, t, a) * (total + sneak);
 }
 
-/** Abilities held back for the player during the current takeTurn call. */
-let reserved: ReadonlySet<string> = new Set();
-
 function usable(b: Battle, c: Combatant, a: ActionDef): boolean {
-  return !reserved.has(a.id) && b.canUse(c.id, a.id).ok;
+  return b.canUse(c.id, a.id).ok;
 }
 
 /** Best tile from which `a` can reach `t`, preferring no adjacent enemies for ranged attacks and the shortest walk. */
@@ -91,16 +88,14 @@ function approach(b: Battle, c: Combatant, goal: Position): void {
   }
 }
 
-function tryHeal(b: Battle, c: Combatant, cost: 'action' | 'bonus', onlyId?: string): boolean {
-  const heals = c.actions.filter((a) => a.kind === 'heal' && a.cost === cost && !a.selfOnly && usable(b, c, a) && (!onlyId || a.id === onlyId));
+function tryHeal(b: Battle, c: Combatant, cost: 'action' | 'bonus'): boolean {
+  const heals = c.actions.filter((a) => a.kind === 'heal' && a.cost === cost && !a.selfOnly && usable(b, c, a));
   if (!heals.length) return false;
-  // On its own the AI waits until someone is badly hurt; when the player asks, heal whoever is lowest.
-  const threshold = onlyId ? 1 : 0.3;
   const hurt = b
     .alliesOf(c, true)
     .concat([c])
-    .filter((x) => x.hp === 0 || (x.hp < x.maxHp && x.hp <= x.maxHp * threshold))
-    .sort((x, y) => x.hp / x.maxHp - y.hp / y.maxHp)[0];
+    .filter((x) => x.hp === 0 || x.hp <= x.maxHp * 0.3)
+    .sort((x, y) => x.hp - y.hp)[0];
   if (!hurt) return false;
   for (const h of heals) {
     const tile = bestTileFor(b, c, hurt, h.range, false);
@@ -111,7 +106,7 @@ function tryHeal(b: Battle, c: Combatant, cost: 'action' | 'bonus', onlyId?: str
   return false;
 }
 
-function tryFireball(b: Battle, c: Combatant, minTargets = 2): boolean {
+function tryFireball(b: Battle, c: Combatant): boolean {
   const fb = c.actions.find((a): a is SaveAction => a.kind === 'save' && !!a.radius && usable(b, c, a));
   if (!fb) return false;
   const r = fb.radius! / TILE_FEET;
@@ -122,34 +117,34 @@ function tryFireball(b: Battle, c: Combatant, minTargets = 2): boolean {
     const hitsAllies = b.alliesOf(c, true).concat([c]).some((a) => tileDistance(a.pos, center) <= r);
     if (hitsAllies) continue;
     const n = b.enemiesOf(c).filter((x) => tileDistance(x.pos, center) <= r).length;
-    if (n >= minTargets && (!best || n > best.n)) best = { pos: center, n };
+    if (n >= 2 && (!best || n > best.n)) best = { pos: center, n };
   }
   return !!best && b.act(c.id, fb.id, best.pos).ok;
 }
 
-function tryBless(b: Battle, c: Combatant, force = false): boolean {
+function tryBless(b: Battle, c: Combatant): boolean {
   const bless = c.actions.find((a) => a.kind === 'buff' && usable(b, c, a));
-  if (!bless || bless.kind !== 'buff' || (b.round > 1 && !force)) return false;
+  if (!bless || bless.kind !== 'buff' || b.round > 1) return false;
   const targets = [c, ...b.alliesOf(c)]
     .filter((x) => !b.has(x, 'blessed') && b.distanceFeet(c, x) <= bless.range)
     .slice(0, bless.targets)
     .map((x) => x.id);
-  if (targets.length < (force ? 1 : 2)) return false;
+  if (targets.length < 2) return false;
   return b.act(c.id, bless.id, targets).ok;
 }
 
 /** Pick and execute the best damaging action, moving into range first if needed. */
-function tryAttack(b: Battle, c: Combatant, onlyId?: string): boolean {
+function tryAttack(b: Battle, c: Combatant): boolean {
   const enemies = b.enemiesOf(c);
   if (!enemies.length) return false;
-  const actions = c.actions.filter((a): a is DamageAction => isDamaging(a) && a.cost === 'action' && usable(b, c, a) && (!onlyId || a.id === onlyId));
+  const actions = c.actions.filter((a): a is DamageAction => isDamaging(a) && a.cost === 'action' && usable(b, c, a));
   const cantripBest = Math.max(0, ...actions.filter((a) => !a.slotLevel).map((a) => averageDice(('damage' in a && a.damage ? a.damage : { dice: '0' }).dice)));
   let best: { a: DamageAction; t: Combatant; tile: Position; score: number } | null = null;
   for (const a of actions) {
     const ranged = a.kind !== 'attack' || !a.melee;
     for (const t of enemies) {
       // Save spell slots for targets worth them.
-      if (a.slotLevel && t.hp <= cantripBest && !onlyId) continue;
+      if (a.slotLevel && t.hp <= cantripBest) continue;
       const tile = bestTileFor(b, c, t, a.range, ranged);
       if (!tile) continue;
       let score = expectedDamage(b, c, t, a);
@@ -169,53 +164,14 @@ function nearestEnemy(b: Battle, c: Combatant): Combatant | undefined {
   return b.enemiesOf(c).sort((x, y) => tileDistance(c.pos, x.pos) - tileDistance(c.pos, y.pos) || x.hp - y.hp)[0];
 }
 
-/** Use one chosen ability as well as possible (the player's "ultimate" tap). */
-function usePreferred(b: Battle, c: Combatant, id: string): boolean {
-  const a = c.actions.find((x) => x.id === id);
-  if (!a || !usable(b, c, a)) return false;
-  switch (a.kind) {
-    case 'special':
-      return b.act(c.id, a.id).ok;
-    case 'heal':
-      return a.selfOnly ? b.act(c.id, a.id).ok : tryHeal(b, c, a.cost === 'bonus' ? 'bonus' : 'action', a.id);
-    case 'buff':
-      return tryBless(b, c, true);
-    case 'save':
-      if (a.radius) return tryFireball(b, c, 1);
-      return tryAttack(b, c, a.id);
-    default:
-      return tryAttack(b, c, a.id);
-  }
-}
-
-export interface TurnOptions {
-  /** An ability the player asked this creature to use on this turn. */
-  prefer?: string;
-  /** Abilities the AI must not use by itself (saved for the player to trigger). */
-  reserve?: string[];
-}
-
-/** Play the current creature's whole turn, then end it. Returns whether a preferred ability was used. */
-export function takeTurn(b: Battle, opts: TurnOptions = {}): { usedPreferred: boolean } {
+/** Play the current creature's whole turn, then end it. */
+export function takeTurn(b: Battle): void {
   const c = b.current;
-  if (!c || b.ended) return { usedPreferred: false };
+  if (!c || b.ended) return;
   if (!b.isActive(c) || isIncapacitated(b.conditionSet(c))) {
     b.endTurn();
-    return { usedPreferred: false };
+    return;
   }
-  reserved = new Set();
-  const usedPreferred = opts.prefer ? usePreferred(b, c, opts.prefer) : false;
-  reserved = new Set(opts.reserve ?? []);
-  try {
-    playTurn(b, c);
-  } finally {
-    reserved = new Set();
-  }
-  return { usedPreferred };
-}
-
-function playTurn(b: Battle, c: Combatant): void {
-  if (b.ended) return;
   // Bonus actions that should come first.
   const sw = c.actions.find((a) => a.id === 'secondWind');
   if (sw && c.hp <= c.maxHp / 2 && usable(b, c, sw)) b.act(c.id, sw.id);
