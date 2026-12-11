@@ -19,13 +19,13 @@ const W = 8;
 const H = 9;
 
 // Diorama camera: looking straight up the board (hex rows level, party at the bottom,
-// enemies at the top), pitched about 58 degrees down with a narrow, near-orthographic lens.
+// enemies at the top), pitched about 40 degrees down with a narrow, near-orthographic lens.
 // fitCamera() sets the distance and aim from the board size and the HUD heights.
 const CAM_ALPHA = -Math.PI / 2;
-const CAM_BETA = 0.56;
+const CAM_BETA = 0.87; // 40 degrees below horizontal
 const camera = new ArcRotateCamera('cam', CAM_ALPHA, CAM_BETA, 20, Vector3.Zero(), scene);
-camera.lowerBetaLimit = 0.5;
-camera.upperBetaLimit = 0.7;
+camera.lowerBetaLimit = 0.8;
+camera.upperBetaLimit = 0.95;
 camera.lowerAlphaLimit = CAM_ALPHA;
 camera.upperAlphaLimit = CAM_ALPHA;
 camera.panningSensibility = 0;
@@ -41,6 +41,8 @@ camera.maxZ = 200;
 const FILL_WIDTH = 1.0;
 /** Share of the space between the HUDs the grid should fill (binds on wide screens). */
 const FILL_HEIGHT = 0.7;
+/** World height of the tallest units' heads, so the far row's heads stay in frame. */
+const UNIT_TOP = 2.8;
 /** Where the grid's centre sits, as a share of the way down the space between the HUDs. */
 const CENTER_AT = 0.58;
 
@@ -78,7 +80,9 @@ function fitCamera(): void {
     camera.setTarget(new Vector3(0, 0, aimZ), false, false, true);
     const pts = corners.map(project);
     const spanX = Math.max(...pts.map((p) => p.x)) - Math.min(...pts.map((p) => p.x));
-    const spanY = Math.max(...pts.map((p) => p.y)) - Math.min(...pts.map((p) => p.y));
+    // Height also counts the heads of units standing on the far row.
+    const head = project(new Vector3(0, UNIT_TOP, halfD - 0.5));
+    const spanY = Math.max(...pts.map((p) => p.y)) - Math.min(head.y, ...pts.map((p) => p.y));
     radius *= Math.max(spanX / (FILL_WIDTH * w), spanY / (FILL_HEIGHT * gap));
     camera.radius = radius;
     const c0 = project(Vector3.Zero());

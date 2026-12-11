@@ -12,8 +12,8 @@ import { buildScenery } from './scenery';
  * Units are drawn larger than life against the 5-foot hexes, diorama style, so they
  * read clearly on a phone (about 10-11% of a phone screen's height, with 8 hexes across the width).
  */
-const UNIT_SCALE = 2.7;
-const UNIT_SLIM = 0.62;
+const UNIT_SCALE = 1.9;
+const UNIT_SLIM = 0.88;
 
 export function styleFor(c: Combatant): MannequinStyle {
   const byAction = (id: string) => c.actions.some((a) => a.id === id);
@@ -25,7 +25,7 @@ export function styleFor(c: Combatant): MannequinStyle {
   }
   const name = c.name.toLowerCase();
   if (name.startsWith('hobgoblin')) return { color: new Color3(0.8, 0.4, 0.25), scale: 1, prop: 'sword', hat: 'ears' };
-  if (name.startsWith('goblin')) return { color: new Color3(0.4, 0.62, 0.3), scale: 0.85, prop: 'shortsword', hat: 'ears' };
+  if (name.startsWith('goblin')) return { color: new Color3(0.4, 0.62, 0.3), scale: 0.95, prop: 'shortsword', hat: 'ears' };
   if (name.startsWith('orc')) return { color: new Color3(0.35, 0.5, 0.35), scale: 1.05, prop: 'axe', hat: 'horns' };
   return { color: new Color3(0.6, 0.55, 0.5), scale: 1, prop: 'claws', hat: 'none' };
 }
