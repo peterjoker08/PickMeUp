@@ -1,6 +1,7 @@
-import { ArcRotateCamera, Camera, Color3, Color4, DirectionalLight, Engine, HemisphericLight, Scene, ShadowGenerator, Vector3, Matrix } from '@babylonjs/core';
+import { ArcRotateCamera, Camera, Color3, Color4, DirectionalLight, Engine, HemisphericLight, Scene, ShadowGenerator, Vector3, Matrix, Viewport } from '@babylonjs/core';
 import { Battle, createHero, heroToCombatant, monsterToCombatant, SeededDice } from '@pickmeup/rules';
 import { BattleView } from './battleView';
+import { gridBounds } from './board';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>('scene');
@@ -17,32 +18,84 @@ scene.fogEnd = 34;
 const W = 8;
 const H = 9;
 
-// High three-quarter view looking straight up the board, so hex rows run level across the
-// screen. The party starts bottom-left and the enemies top-right, facing each other on the diagonal.
+// Diorama camera: looking straight up the board (hex rows level, party at the bottom,
+// enemies at the top), pitched about 58 degrees down with a narrow, near-orthographic lens.
+// fitCamera() sets the distance and aim from the board size and the HUD heights.
 const CAM_ALPHA = -Math.PI / 2;
-const camera = new ArcRotateCamera('cam', CAM_ALPHA, 0.62, 17, new Vector3(0, 0, -0.4), scene);
-camera.lowerRadiusLimit = 9;
-camera.upperRadiusLimit = 24;
-camera.lowerBetaLimit = 0.45;
-camera.upperBetaLimit = 0.9;
-camera.lowerAlphaLimit = CAM_ALPHA - 0.3;
-camera.upperAlphaLimit = CAM_ALPHA + 0.3;
+const CAM_BETA = 0.56;
+const camera = new ArcRotateCamera('cam', CAM_ALPHA, CAM_BETA, 20, Vector3.Zero(), scene);
+camera.lowerBetaLimit = 0.5;
+camera.upperBetaLimit = 0.7;
+camera.lowerAlphaLimit = CAM_ALPHA;
+camera.upperAlphaLimit = CAM_ALPHA;
 camera.panningSensibility = 0;
 camera.pinchPrecision = 60;
 camera.wheelPrecision = 40;
 camera.attachControl(canvas, true);
-// Fix the horizontal field of view so the whole board width fits on a narrow phone.
-camera.fovMode = Camera.FOVMODE_HORIZONTAL_FIXED;
-camera.fov = 0.55;
+camera.fovMode = Camera.FOVMODE_VERTICAL_FIXED;
+camera.fov = 0.49; // about 28 degrees
+camera.minZ = 1;
+camera.maxZ = 200;
 
+/** Share of the screen width the grid should fill (binds on portrait screens). */
+const FILL_WIDTH = 0.95;
+/** Share of the space between the HUDs the grid should fill (binds on wide screens). */
+const FILL_HEIGHT = 0.7;
+/** Where the grid's centre sits, as a share of the way down the space between the HUDs. */
+const CENTER_AT = 0.58;
+
+/**
+ * Measure, don't guess: project the grid's corners at the current distance, then scale the
+ * distance so the grid fills FILL_WIDTH of the screen or FILL_HEIGHT of the gap between
+ * the HUDs, whichever is tighter, and shift the aim so the grid's centre sits CENTER_AT
+ * of the way down that gap. A few passes converge because the lens is nearly orthographic.
+ */
 function fitCamera(): void {
-  // Portrait screens need the camera further back to fit the board's width.
-  const aspect = engine.getRenderWidth() / Math.max(1, engine.getRenderHeight());
-  // Wide screens switch back to a vertical field of view so the board's length fits.
-  camera.fovMode = aspect < 1 ? Camera.FOVMODE_HORIZONTAL_FIXED : Camera.FOVMODE_VERTICAL_FIXED;
-  camera.fov = aspect < 1 ? 0.55 : 0.6;
-  camera.radius = aspect < 1 ? 17.5 : 16;
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  if (!w || !h) return;
+  const top = $('top').getBoundingClientRect().bottom;
+  const bottom = $('bottom').getBoundingClientRect().top;
+  const gap = Math.max(40, bottom - top);
+  const { halfW, halfD } = gridBounds(W, H);
+  const corners = [
+    new Vector3(-halfW, 0, -halfD), new Vector3(halfW, 0, -halfD),
+    new Vector3(-halfW, 0, halfD), new Vector3(halfW, 0, halfD),
+  ];
+  const viewport = new Viewport(0, 0, w, h);
+  const project = (p: Vector3) => {
+    const vp = camera.getViewMatrix(true).multiply(camera.getProjectionMatrix(true));
+    return Vector3.Project(p, Matrix.Identity(), vp, viewport);
+  };
+  camera.lowerRadiusLimit = null;
+  camera.upperRadiusLimit = null;
+  camera.alpha = CAM_ALPHA;
+  camera.beta = CAM_BETA;
+  let radius = camera.radius;
+  let aimZ = camera.target.z;
+  for (let pass = 0; pass < 6; pass++) {
+    camera.radius = radius;
+    camera.setTarget(new Vector3(0, 0, aimZ), false, false, true);
+    const pts = corners.map(project);
+    const spanX = Math.max(...pts.map((p) => p.x)) - Math.min(...pts.map((p) => p.x));
+    const spanY = Math.max(...pts.map((p) => p.y)) - Math.min(...pts.map((p) => p.y));
+    radius *= Math.max(spanX / (FILL_WIDTH * w), spanY / (FILL_HEIGHT * gap));
+    camera.radius = radius;
+    const c0 = project(Vector3.Zero());
+    const pxPerZ = c0.y - project(new Vector3(0, 0, 1)).y;
+    aimZ -= (c0.y - (top + CENTER_AT * gap)) / Math.max(1e-3, pxPerZ);
+  }
+  camera.radius = radius;
+  camera.setTarget(new Vector3(0, 0, aimZ), false, false, true);
+  // Pinch zoom stays close to the fitted framing.
+  camera.lowerRadiusLimit = radius * 0.8;
+  camera.upperRadiusLimit = radius * 1.3;
+  // Fog only the far scenery, never the board.
+  scene.fogStart = radius + halfD + 2;
+  scene.fogEnd = radius + halfD + 16;
+  fittedGap = gap;
 }
+let fittedGap = 0;
 
 const hemi = new HemisphericLight('sky', new Vector3(0.2, 1, -0.3), scene);
 hemi.intensity = 0.75;
@@ -113,6 +166,11 @@ window.addEventListener('resize', () => {
   engine.resize();
   fitCamera();
 });
+// Refit when a HUD changes height by a noticeable amount (not on every small change).
+new ResizeObserver(() => {
+  const gap = $('bottom').getBoundingClientRect().top - $('top').getBoundingClientRect().bottom;
+  if (Math.abs(gap - fittedGap) > 24) fitCamera();
+}).observe($('bottom'));
 // Expose for debugging and automated checks.
 (window as unknown as { __pmu: unknown }).__pmu = {
   scene,

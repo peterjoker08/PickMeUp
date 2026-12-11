@@ -61,15 +61,15 @@ export function buildScenery(scene: Scene, arena: ArenaBounds, seed = 1): void {
 
   const clear = (x: number, z: number, margin = 0.6) => Math.abs(x) > arena.halfW + margin || Math.abs(z) > arena.halfD + margin;
 
-  // A raised cliff across the far left, with a rocky lip.
-  const cliff = MeshBuilder.CreateBox('cliff', { width: 14, height: 1.6, depth: 8 }, scene);
-  cliff.position.set(-arena.halfW - 6.5, 0.8, arena.halfD + 5.5);
-  cliff.rotation.y = 0.35;
+  // A short raised ledge in the far top-left corner, framing the view behind the enemies.
+  const cliff = MeshBuilder.CreateBox('cliff', { width: 4.5, height: 1.1, depth: 3 }, scene);
+  cliff.position.set(-arena.halfW - 2.6, 0.55, arena.halfD + 3.2);
+  cliff.rotation.y = 0.3;
   cliff.material = cliffMat;
   cliff.isPickable = false;
-  const lip = MeshBuilder.CreateBox('cliffLip', { width: 14.2, height: 1.62, depth: 0.5 }, scene);
+  const lip = MeshBuilder.CreateBox('cliffLip', { width: 4.7, height: 1.12, depth: 0.4 }, scene);
   lip.parent = cliff;
-  lip.position.z = -4;
+  lip.position.z = -1.5;
   lip.material = cliffSide;
   lip.isPickable = false;
 
@@ -79,12 +79,29 @@ export function buildScenery(scene: Scene, arena: ArenaBounds, seed = 1): void {
   boulder.isPickable = false;
   boulder.setEnabled(false);
   let placed = 0;
-  for (let i = 0; i < 80 && placed < 18; i++) {
-    const x = (r() - 0.5) * 16;
-    const z = (r() - 0.5) * 18;
-    if (!clear(x, z, 0.8)) continue;
+  const rock = (x: number, z: number, s: number) => {
     const b = boulder.createInstance(`boulder${placed++}`);
-    const s = 0.4 + r() * 0.9;
+    b.scaling.set(s * (0.8 + r() * 0.5), s * (0.5 + r() * 0.4), s * (0.8 + r() * 0.5));
+    b.position.set(x, s * 0.15, z);
+    b.rotation.y = r() * Math.PI;
+  };
+  // Framing clusters hugging the left and right edges of the board, where the screen edges are.
+  for (const side of [-1, 1]) {
+    for (const zf of [0.75, 0.1, -0.6]) {
+      const x0 = side * (arena.halfW + 0.7);
+      const z0 = zf * arena.halfD;
+      rock(x0, z0, 0.7 + r() * 0.3);
+      rock(x0 + side * 0.6, z0 + 0.5, 0.4 + r() * 0.25);
+      rock(x0 + side * 0.3, z0 - 0.55, 0.3 + r() * 0.2);
+    }
+  }
+  // A scatter of smaller stones further out, for wide screens.
+  for (let i = 0; i < 120 && placed < 36; i++) {
+    const x = (r() - 0.5) * 30;
+    const z = (r() - 0.3) * 22;
+    if (!clear(x, z, 1.5)) continue;
+    const b = boulder.createInstance(`boulder${placed++}`);
+    const s = 0.3 + r() * 0.6;
     b.scaling.set(s * (0.8 + r() * 0.5), s * (0.5 + r() * 0.4), s * (0.8 + r() * 0.5));
     b.position.set(x, s * 0.15, z);
     b.rotation.y = r() * Math.PI;
@@ -96,9 +113,9 @@ export function buildScenery(scene: Scene, arena: ArenaBounds, seed = 1): void {
   blade.isPickable = false;
   blade.setEnabled(false);
   let tufts = 0;
-  for (let i = 0; i < 200 && tufts < 45; i++) {
-    const x = (r() - 0.5) * 18;
-    const z = (r() - 0.5) * 20;
+  for (let i = 0; i < 200 && tufts < 70; i++) {
+    const x = (r() - 0.5) * 30;
+    const z = (r() - 0.4) * 24;
     if (!clear(x, z, 0.3)) continue;
     tufts++;
     for (let k = 0; k < 5; k++) {
@@ -129,9 +146,11 @@ export function buildScenery(scene: Scene, arena: ArenaBounds, seed = 1): void {
       br.isPickable = false;
     }
   };
-  tree('tree1', arena.halfW + 1.6, arena.halfD + 1.2, 1.8);
-  tree('tree2', -arena.halfW - 1.4, -arena.halfD + 1.5, 1.4);
-  tree('tree3', arena.halfW + 2.2, -arena.halfD - 0.4, 1.6);
+  // Dead trees at the screen edges: two behind the enemies' corners, two beside the party.
+  tree('tree1', arena.halfW + 0.9, arena.halfD + 0.6, 2.2);
+  tree('tree2', -arena.halfW - 0.8, -arena.halfD + 1.2, 1.8);
+  tree('tree3', arena.halfW + 1.0, -arena.halfD + 0.4, 2.0);
+  tree('tree4', -arena.halfW + 0.4, arena.halfD + 1.6, 1.6);
 
   // Braziers at two corners of the arena.
   const brazier = (name: string, x: number, z: number) => {
@@ -167,8 +186,8 @@ export function buildScenery(scene: Scene, arena: ArenaBounds, seed = 1): void {
       light.intensity = 0.5 + Math.sin(t * 11) * 0.08;
     });
   };
-  brazier('brazier1', -arena.halfW - 0.9, arena.halfD - 0.6);
-  brazier('brazier2', arena.halfW + 0.9, -arena.halfD + 0.8);
+  brazier('brazier1', -arena.halfW - 0.6, arena.halfD - 0.6);
+  brazier('brazier2', arena.halfW + 0.6, -arena.halfD + 1.6);
 }
 
 /** Obstacle on a blocked hex: a heap of boulders. */

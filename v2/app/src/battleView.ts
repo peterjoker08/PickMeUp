@@ -8,6 +8,12 @@ import { narrate } from './narrate';
 import { buildScenery } from './scenery';
 
 /** Colours, props and head shapes that tell units apart while every model is the same mannequin. */
+/**
+ * Units are drawn larger than life against the 5-foot hexes, diorama style, so they
+ * read clearly on a phone (about 1.2 hex widths tall on screen).
+ */
+const UNIT_SCALE = 1.6;
+
 export function styleFor(c: Combatant): MannequinStyle {
   const byAction = (id: string) => c.actions.some((a) => a.id === id);
   if (c.kind === 'hero') {
@@ -61,7 +67,8 @@ export class BattleView {
     }));
     buildScenery(scene, this.board.bounds, 7);
     for (const c of battle.combatants) {
-      const m = new Mannequin(scene, c.id, styleFor(c));
+      const style = styleFor(c);
+      const m = new Mannequin(scene, c.id, { ...style, scale: style.scale * UNIT_SCALE });
       m.setTile(this.board.world(c.pos));
       // Face the middle of the other side, so the two lines look at each other.
       const foes = battle.combatants.filter((o) => o.team !== c.team);
@@ -342,6 +349,7 @@ export class BattleView {
         return `<div class="${cls}"><div class="face" style="background:${PORTRAIT_COLOR(c)}">${escapeHtml(c.name.slice(0, 2))}</div><div class="bar"><i style="width:${pct}%"></i></div></div>`;
       })
       .join('');
+    this.board.setFocus(b.combatants.filter((c) => !c.dead).map((c) => c.pos));
     this.board.clear();
     this.board.showRing(cur && !b.ended ? cur.pos : null);
     const heroTurn = this.isHeroTurn() && !this.busy && !this.auto;
