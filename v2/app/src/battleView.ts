@@ -63,11 +63,8 @@ export class BattleView {
   private cleanups: (() => void)[] = [];
 
   constructor(private scene: Scene, private camera: Camera, private battle: Battle, private ui: UI) {
-    this.board = new Board(scene, battle.width, battle.height, [...battle.blocked].map((k) => {
-      const [x, y] = k.split(',').map(Number) as [number, number];
-      return { x, y };
-    }));
-    buildScenery(scene, this.board.bounds, 7);
+    this.board = new Board(scene, battle.width, battle.height);
+    buildScenery(scene, 7);
     for (const c of battle.combatants) {
       const m = new Mannequin(scene, c.id, styleFor(c));
       m.setTile(this.board.world(c.pos));
@@ -118,6 +115,15 @@ export class BattleView {
   }
 
   async start(): Promise<void> {
+    // Show the numbered formation for a moment before the fight starts.
+    const controls = this.ui.modeBtn.parentElement;
+    if (controls) controls.style.visibility = 'hidden';
+    this.ui.prompt.textContent = 'Formation: heroes fill slots 1 to 13, front first';
+    this.ui.prompt.hidden = false;
+    await wait(1500);
+    if (this.disposed) return;
+    if (controls) controls.style.visibility = '';
+    this.board.hideSlotNumbers();
     this.battle.start();
     await this.playLog();
     if (this.realtime) await this.realtimeLoop();

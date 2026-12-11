@@ -1,6 +1,7 @@
 import {
   Color3, Mesh, MeshBuilder, PointLight, Scene, StandardMaterial, TransformNode, Vector3,
 } from '@babylonjs/core';
+import { onField } from './arena';
 
 /**
  * Placeholder terrain around the arena: dusty ground, a raised cliff, boulders,
@@ -26,13 +27,7 @@ const mat = (scene: Scene, name: string, c: Color3, emissive?: Color3) => {
   return m;
 };
 
-export interface ArenaBounds {
-  /** Half-width and half-depth of the battle grid in world units. */
-  halfW: number;
-  halfD: number;
-}
-
-export function buildScenery(scene: Scene, arena: ArenaBounds, seed = 1): void {
+export function buildScenery(scene: Scene, seed = 1): void {
   const r = rng(seed);
   const sand = mat(scene, 'sand', new Color3(0.72, 0.5, 0.3));
   const sandDark = mat(scene, 'sandDark', new Color3(0.62, 0.42, 0.25));
@@ -59,12 +54,12 @@ export function buildScenery(scene: Scene, arena: ArenaBounds, seed = 1): void {
     p.isPickable = false;
   }
 
-  const clear = (x: number, z: number, margin = 0.6) => Math.abs(x) > arena.halfW + margin || Math.abs(z) > arena.halfD + margin;
+  const clear = (x: number, z: number, margin = 0.6) => !onField(x, z, margin);
 
   // A raised cliff across the far left, with a rocky lip.
   const cliff = MeshBuilder.CreateBox('cliff', { width: 14, height: 1.6, depth: 8 }, scene);
-  cliff.position.set(-arena.halfW - 6.5, 0.8, arena.halfD + 5.5);
-  cliff.rotation.y = 0.35;
+  cliff.position.set(-8, 0.8, 5);
+  cliff.rotation.y = -Math.PI / 3;
   cliff.material = cliffMat;
   cliff.isPickable = false;
   const lip = MeshBuilder.CreateBox('cliffLip', { width: 14.2, height: 1.62, depth: 0.5 }, scene);
@@ -129,9 +124,10 @@ export function buildScenery(scene: Scene, arena: ArenaBounds, seed = 1): void {
       br.isPickable = false;
     }
   };
-  tree('tree1', arena.halfW + 1.6, arena.halfD + 1.2, 1.8);
-  tree('tree2', -arena.halfW - 1.4, -arena.halfD + 1.5, 1.4);
-  tree('tree3', arena.halfW + 2.2, -arena.halfD - 0.4, 1.6);
+  tree('tree1', -4.6, 4.2, 1.8);
+  tree('tree2', 4.8, -2.6, 1.4);
+  tree('tree3', -2.6, -6.4, 1.6);
+  tree('tree4', 6.4, 2.4, 2.0);
 
   // Braziers at two corners of the arena.
   const brazier = (name: string, x: number, z: number) => {
@@ -167,22 +163,28 @@ export function buildScenery(scene: Scene, arena: ArenaBounds, seed = 1): void {
       light.intensity = 0.5 + Math.sin(t * 11) * 0.08;
     });
   };
-  brazier('brazier1', -arena.halfW - 0.9, arena.halfD - 0.6);
-  brazier('brazier2', arena.halfW + 0.9, -arena.halfD + 0.8);
+  brazier('brazier1', -1.2, 6.4);
+  brazier('brazier2', 5.4, -0.4);
 }
 
-/** Obstacle on a blocked hex: a heap of boulders. */
-export function rockPile(scene: Scene, name: string, at: Vector3, seed: number): Mesh[] {
+/** One hex of a low dry-stone wall, running along `angle` (radians about y). */
+export function stoneWall(scene: Scene, name: string, at: Vector3, angle: number, seed: number): Mesh[] {
   const r = rng(seed);
-  const m = (scene.getMaterialByName('rock') as StandardMaterial | null) ?? mat(scene, 'rock', new Color3(0.42, 0.34, 0.3));
+  const m = (scene.getMaterialByName('wallStone') as StandardMaterial | null) ?? mat(scene, 'wallStone', new Color3(0.5, 0.44, 0.4));
   const out: Mesh[] = [];
-  for (let i = 0; i < 3; i++) {
-    const b = MeshBuilder.CreateIcoSphere(`${name}-${i}`, { radius: 0.32 - i * 0.06, subdivisions: 1, flat: true }, scene);
-    b.position = at.add(new Vector3((r() - 0.5) * 0.3, 0.2 + i * 0.12, (r() - 0.5) * 0.3));
-    b.scaling.set(1 + r() * 0.3, 0.8 + r() * 0.4, 1 + r() * 0.3);
-    b.rotation.y = r() * Math.PI;
-    b.material = m;
-    out.push(b);
+  const along = new Vector3(Math.cos(angle), 0, -Math.sin(angle));
+  for (let row = 0; row < 2; row++) {
+    for (let i = 0; i < 3; i++) {
+      const w = 0.3 + r() * 0.08;
+      const b = MeshBuilder.CreateBox(`${name}-${row}-${i}`, { width: w, height: 0.2, depth: 0.32 }, scene);
+      const off = (i - 1) * 0.33 + (row ? 0.15 : 0);
+      if (row && i === 2) { b.dispose(); continue; }
+      b.position = at.add(along.scale(off)).add(new Vector3((r() - 0.5) * 0.04, 0.1 + row * 0.2, (r() - 0.5) * 0.04));
+      b.rotation.y = angle + (r() - 0.5) * 0.2;
+      b.rotation.z = (r() - 0.5) * 0.08;
+      b.material = m;
+      out.push(b);
+    }
   }
   return out;
 }
